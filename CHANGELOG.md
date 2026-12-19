@@ -20,6 +20,8 @@
 
 ### Fixed
 
+- I blocchi di codice conservano font, righe e spaziatura quando il cursore entra o esce dal blocco.
+
 - Con **Invio** su una voce vuota esci dalla lista e puoi scrivere sulla stessa riga.
 - Le immagini restano nella nota. In Live un clic le seleziona con un contorno e nasconde il cursore di testo.
 - Nei callout puoi modificare titolo e corpo nel punto in cui fai clic, incollare più righe e uscire con due Invio.

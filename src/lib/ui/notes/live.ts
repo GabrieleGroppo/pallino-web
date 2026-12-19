@@ -23,9 +23,9 @@ import { drawFormula } from './math';
  * Live (ui/notes/LiveMarkdownLook.kt, LiveEmbeds.kt): the note drawn as it is written, in CodeMirror's decorations.
  * The text stays the one written; what LiveMarkdown says a line holds is drawn over it: its marks out of sight (faint
  * on the lines with the cursor, while the editor has the focus), a bullet's "•", a to-do's box to tick, a quote's bar,
- * a rule's line. Code blocks, diagrams and formulas are drawn whole, and written out with their marks (the fences, the
- * "$") while the cursor is on their lines, as Obsidian does: a formula of its own lines is drawn under them as it is
- * written, and a click on one drawn puts the cursor in it. Tables are drawn whole, the cursor going over them, and a
+ * a rule's line. Code blocks keep their editor lines and typography even while locked. Diagrams and formulas are
+ * drawn whole until the cursor enters them, and a formula of its own lines is also drawn beneath its source.
+ * Tables are drawn whole, the cursor going over them, and a
  * click opens one in its editor (EmbedPanel); one being written stays as it is written until the cursor leaves it.
  * A list has a button at the end of its first line (LiveLists.kt): its to-dos ticked out of all ("2/5"), or a handle;
  * a click opens it in its panel (ListPanel), to tick, move and untick its items.
@@ -184,8 +184,8 @@ interface Drawn {
 }
 
 /**
- * The closed blocks drawn whole. With the cursor on one: code, a diagram or a formula is written out, with its marks
- * (a formula drawn under it); a table being written (the text changed there, or it was shown as written already)
+ * The closed diagrams, formulas and tables drawn whole. A diagram or formula shows its source under the cursor.
+ * A table being written (the text changed there, or it was shown as written already)
  * stays as it is written, and one drawn stays drawn, the cursor going over it.
  */
 function drawn(state: EditorState, before: DecorationSet | null, tr: Transaction | null): Drawn {
@@ -195,7 +195,7 @@ function drawn(state: EditorState, before: DecorationSet | null, tr: Transaction
 	const out: Range<Decoration>[] = [];
 	const tables: Range<Decoration>[] = [];
 	for (const b of blocks) {
-		if (!b.closed) continue;
+		if (!b.closed || b.kind === 'code') continue;
 		const start = doc.line(b.from + 1).from;
 		const end = doc.line(b.to + 1).to;
 		const here = active != null && active <= b.to && active >= b.from;
@@ -1009,54 +1009,20 @@ function drawnBlock(state: EditorState, start: number | null, end: number | null
 const drawnAt = (state: EditorState, start: number) => drawnBlock(state, start, null);
 const drawnEndingAt = (state: EditorState, end: number) => drawnBlock(state, null, end);
 
-/** Where in [node]'s text the point ([x], [y]) is: null when it isn't on its text. */
-function textOffsetAt(node: Element, x: number, y: number): number | null {
-	const doc = node.ownerDocument as unknown as {
-		caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
-		caretRangeFromPoint?: (x: number, y: number) => { startContainer: Node; startOffset: number } | null;
-		createTreeWalker: Document['createTreeWalker'];
-	};
-	let hit: { node: Node; offset: number } | null = null;
-	if (doc.caretPositionFromPoint) {
-		const p = doc.caretPositionFromPoint(x, y);
-		if (p) hit = { node: p.offsetNode, offset: p.offset };
-	} else if (doc.caretRangeFromPoint) {
-		const r = doc.caretRangeFromPoint(x, y);
-		if (r) hit = { node: r.startContainer, offset: r.startOffset };
-	}
-	if (!hit || hit.node.nodeType !== Node.TEXT_NODE || !node.contains(hit.node)) return null;
-	let n = 0;
-	const walk = doc.createTreeWalker(node, NodeFilter.SHOW_TEXT);
-	for (let t = walk.nextNode(); t; t = walk.nextNode()) {
-		if (t === hit.node) return n + hit.offset;
-		n += t.textContent?.length ?? 0;
-	}
-	return null;
-}
-
-/**
- * A part drawn whole, clicked at ([x], [y]) (its block is the one starting where [box] is): a table to its editor;
- * code, a diagram or a formula written out, the cursor where the code was clicked, else at the end of what it holds.
- */
-function clickInto(view: EditorView, box: HTMLElement, x: number, y: number) {
+/** Open a table's editor, or place the caret in the source of a diagram or formula. */
+function clickInto(view: EditorView, box: HTMLElement) {
 	const { state } = view;
-	const line = state.doc.lineAt(view.posAtDOM(box)).number - 1;
-	const b = state.field(blocksField).blocks.find((k) => k.from === line);
+	const line = state.doc.lineAt(view.posAtDOM(box));
+	const b = state.field(blocksField).blocks.find((block) => block.from === line.number - 1);
 	if (!b) return;
-	const e = embedOf(state, b);
+	const embed = embedOf(state, b);
 	if (b.kind === 'table') {
-		state.facet(liveHandlers)?.open(e);
+		state.facet(liveHandlers)?.open(embed);
 		return;
 	}
-	let at: number;
-	// nothing in it: after its opening marks, where Enter starts its first line
-	if (e.innerStart === e.innerEnd && b.from !== b.to) at = state.doc.line(b.from + 1).to;
-	else {
-		const code = b.kind === 'code' ? box.querySelector('code') : null;
-		const offset = code ? textOffsetAt(code, x, y) : null;
-		at = offset == null ? e.innerEnd : Math.min(e.innerEnd, e.innerStart + offset);
-	}
-	view.dispatch({ selection: { anchor: at } });
+	// In an empty block, Enter from the opening fence creates the first line.
+	const anchor = embed.innerStart === embed.innerEnd && b.from !== b.to ? line.to : embed.innerEnd;
+	view.dispatch({ selection: { anchor } });
 	view.focus();
 }
 
@@ -1116,7 +1082,29 @@ async function copyFrom(button: HTMLElement, text: string) {
 const COPY_ICON =
 	'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 9h10v12H9zM5 15H4V3h11v1"/></svg>';
 
-/** A code block, a diagram, a formula of its own lines or a table, drawn whole. */
+/** Copy the current code, using the button's position even after edits above it. */
+class CodeCopy extends WidgetType {
+	toDOM(view: EditorView) {
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.className = 'cm-live-copy';
+		button.setAttribute('aria-label', 'Copy code');
+		button.title = 'Copy the code';
+		button.innerHTML = COPY_ICON;
+		button.addEventListener('mousedown', (e) => e.preventDefault());
+		button.addEventListener('click', () => {
+			const { state } = view;
+			const line = state.doc.lineAt(view.posAtDOM(button));
+			const block = state.field(blocksField).blocks.find((b) => b.from === line.number - 1);
+			if (block?.kind === 'code' && block.closed) void copyFrom(button, embedOf(state, block).source);
+		});
+		return button;
+	}
+}
+
+const codeCopy = Decoration.widget({ widget: new CodeCopy(), side: -1 });
+
+/** A diagram, a formula of its own lines or a table drawn whole. */
 class EmbedWidget extends WidgetType {
 	constructor(
 		readonly kind: Embed['kind'],
@@ -1148,10 +1136,9 @@ class EmbedWidget extends WidgetType {
 			// locked, a part is only read: a click selects in it, as in any text
 			if ((e.target as HTMLElement).closest('.cm-live-copy') || e.button !== 0 || !writable(view.state)) return;
 			e.preventDefault();
-			clickInto(view, box, e.clientX, e.clientY);
+			clickInto(view, box);
 		});
-		if (this.kind === 'code') this.code(box);
-		else if (this.kind === 'math') {
+		if (this.kind === 'math') {
 			const shown = document.createElement('pre');
 			shown.textContent = this.source;
 			box.append(shown);
@@ -1162,27 +1149,6 @@ class EmbedWidget extends WidgetType {
 		} else if (this.kind === 'table') this.table(box);
 		else this.diagram(box, view);
 		return box;
-	}
-
-	private code(box: HTMLElement) {
-		const pre = document.createElement('pre');
-		pre.className = 'code';
-		const code = document.createElement('code');
-		code.textContent = this.source;
-		pre.append(code);
-		if (this.info) pre.dataset.lang = this.info;
-		const copy = document.createElement('button');
-		copy.type = 'button';
-		copy.className = 'cm-live-copy';
-		copy.setAttribute('aria-label', 'Copy code');
-		copy.title = 'Copy the code';
-		copy.innerHTML = COPY_ICON;
-		copy.addEventListener('mousedown', (e) => e.preventDefault());
-		copy.addEventListener('click', (e) => {
-			e.stopPropagation();
-			void copyFrom(copy, this.source);
-		});
-		box.append(pre, copy);
 	}
 
 	private table(box: HTMLElement) {
@@ -1568,9 +1534,26 @@ class LiveLines {
 				pos = line.to + 1;
 				while (k < blocks.length && blocks[k].to < n) k++;
 				const b = k < blocks.length && blocks[k].from <= n ? blocks[k] : null;
+				if (b?.kind === 'code') {
+					const first = n === b.from;
+					const last = n === b.to;
+					const fence = first || (last && b.closed);
+					const quiet = fence && b.closed && open !== n;
+					let cls = 'cm-live-code';
+					if (first) cls += ' cm-live-code-first';
+					if (last) cls += ' cm-live-code-last';
+					if (!fence) cls += ' cm-live-code-body';
+					const style = first && quiet
+						? Decoration.line({ class: cls, attributes: { 'data-code-language': b.info || 'Code' } })
+						: lineOf(cls);
+					out.push(style.range(line.from));
+					if (fence) out.push(markOf(quiet ? 'cm-live-code-fence-hidden' : 'cm-live-mark').range(line.from, line.to));
+					if (first && b.closed) out.push(codeCopy.range(line.from));
+					continue;
+				}
 				if (b && b.closed && drawnAt(state, doc.line(b.from + 1).from)) continue;
 				if (b && b.kind !== 'table') {
-					// code, a diagram or a formula as it is written, in the typewriter font, on one box with its fences
+					// A diagram or formula being edited shows its source.
 					const single = b.kind === 'math' && b.from === b.to;
 					const fence = !single && (n === b.from || (b.closed && n === b.to));
 					let cls = 'cm-live-code';
@@ -1628,9 +1611,8 @@ function enterBlock(view: EditorView, down: boolean): boolean {
 }
 
 /**
- * Backspace just after a block drawn whole, and Delete just before it, would break its fence or take it all. A table
- * stays as it is (LiveMarkdown.keptWhole), its editor takes it away; code, a diagram or a formula is written out, the
- * cursor going into it. ↓ and ↑ go into them too (enterBlock).
+ * Backspace just after a block drawn whole, and Delete just before it, would break its fence or take it all.
+ * Tables stay intact. For a diagram or formula these keys, along with ↑ and ↓, enter its source.
  */
 const keepBlocks = keymap.of([
 	{ key: 'ArrowDown', run: (view) => enterBlock(view, true) },
@@ -1914,7 +1896,15 @@ const theme = EditorView.baseTheme({
 		background: 'color-mix(in srgb, currentColor 7%, transparent)',
 		padding: '0 12px'
 	},
-	'.cm-line.cm-live-code-first': { borderTopLeftRadius: '10px', borderTopRightRadius: '10px', paddingTop: '6px' },
+	'.cm-line.cm-live-code-first': {
+		position: 'relative', borderTopLeftRadius: '10px', borderTopRightRadius: '10px',
+		paddingTop: '7px', paddingRight: '44px'
+	},
+	'.cm-live-code-first[data-code-language]::before': {
+		content: 'attr(data-code-language)', position: 'absolute', top: '7px', left: '12px', right: '44px',
+		overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: '0.55', pointerEvents: 'none'
+	},
+	'.cm-live-code-fence-hidden': { opacity: '0' },
 	'.cm-line.cm-live-code-last': { borderBottomLeftRadius: '10px', borderBottomRightRadius: '10px', paddingBottom: '6px' },
 	'.cm-line.cm-live-table': { fontFamily: 'var(--code-font)', fontVariantLigatures: 'none', fontSize: '0.85em' },
 	'.cm-line.cm-live-rule': {
@@ -1993,10 +1983,10 @@ const theme = EditorView.baseTheme({
 	},
 	'.cm-live-copy': {
 		position: 'absolute',
-		top: '12px',
-		right: '6px',
-		width: '32px',
-		height: '32px',
+		top: '3px',
+		right: '5px',
+		width: '30px',
+		height: '26px',
 		display: 'grid',
 		placeItems: 'center',
 		border: '0',

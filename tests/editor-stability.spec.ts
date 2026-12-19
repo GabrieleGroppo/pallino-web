@@ -133,7 +133,7 @@ test('code samples stay literal when read, unlocked, and read again', async ({ p
 	for (let i = 0; i < 3; i++) {
 		await lockNote(page);
 		await expect(page.locator('.preview .cm-live-callout-box')).toHaveCount(1);
-		await expect(page.locator('.preview .cm-live-code pre code')).toHaveText(sample.join('\n'));
+		await expect(page.locator('.preview .cm-live-code-body')).toHaveText(sample);
 		await expect(page.locator('.preview .cm-live-box')).toHaveCount(0);
 		await unlockNote(page);
 	}
@@ -301,4 +301,39 @@ test('exiting an empty list in a callout keeps the box, and Enter leaves literal
 	await page.keyboard.press('Enter');
 	await page.keyboard.type('Example');
 	expect((await page.locator('.cm-line').allTextContents()).slice(-2)).toEqual(['- ', 'Example']);
+});
+
+test('a code block keeps its wrapping, typography and text position as the caret enters and leaves', async ({ page }) => {
+	await page.setViewportSize({ width: 640, height: 900 });
+	const wide = '    const source = "' + 'a long line of code '.repeat(8) + '";';
+	await openNote(page, ['```js', wide, '    return 12345;', '```', '', 'After the block'].join('\n'));
+	const editor = page.locator('.cm-content');
+	const code = page.locator('.cm-live-code-body');
+	const after = page.getByText('After the block', { exact: true });
+	await after.click();
+	const measure = () => code.first().evaluate((line) => {
+		const { x, y, width, height } = line.getBoundingClientRect();
+		const style = getComputedStyle(line);
+		return { x, y, width, height, font: style.fontFamily, size: style.fontSize, background: style.backgroundColor, lineHeight: style.lineHeight };
+	});
+	const resting = await measure();
+	const point = await code.last().evaluate((line) => {
+		const text = line.firstChild!;
+		const at = text.textContent!.indexOf('3');
+		const range = document.createRange();
+		range.setStart(text, at);
+		range.collapse(true);
+		const { x, y, height } = range.getBoundingClientRect();
+		return { x, y: y + height / 2 };
+	});
+	await page.mouse.click(point.x + 0.1, point.y);
+	await expect(editor).toBeFocused();
+	await page.keyboard.insertText('0');
+	await expect(code.last()).toHaveText('return 120345;');
+	await expect.poll(measure).toEqual(resting);
+	await after.click();
+	await expect.poll(measure).toEqual(resting);
+	await lockNote(page);
+	await expect.poll(measure).toEqual(resting);
+	await expect(page.getByRole('button', { name: 'Copy code' })).toHaveCount(1);
 });
