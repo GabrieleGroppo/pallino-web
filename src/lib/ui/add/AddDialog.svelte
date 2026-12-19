@@ -30,6 +30,8 @@
 	const formatBar = () => import('$lib/ui/notes/FormatBar.svelte');
 	import NoteEditor from '$lib/ui/notes/NoteEditor.svelte';
 	import type { FormatCommand, FormatState } from '$lib/ui/notes/codemirror';
+	import { providePictures } from '$lib/ui/notes/pictures';
+	import { imageLine } from '$lib/logic/notes/noteImages';
 	import type { LiveHandlers } from '$lib/ui/notes/live';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import { grow } from '$lib/ui/components/grow';
@@ -547,7 +549,8 @@
 	});
 
 	async function save() {
-		if (!space) return;
+		if (!space || saving || (current === 'note' && adding)) return;
+		noteError = '';
 		switched = null;
 		keptWord = null;
 		void app.settings.update((s) => ({ ...s, currentSpace: space.id }));
@@ -603,12 +606,13 @@
 				type,
 				archived: false
 			})
-			.catch((e) => {
-				// not saved: what was written comes back
+			.catch(() => {
 				({ title, body, url } = kept);
-				throw e;
+				noteError = 'Couldn’t save. Your draft is still here. Try again.';
+				return null;
 			})
 			.finally(() => (saving = false));
+		if (!n) return;
 		onclose();
 		void goto(noteHref(n.id));
 	}
@@ -1114,14 +1118,22 @@
 		noteShortcutsAt = null;
 		noteEditor?.replace(at.from, at.to, insert);
 	}
+	let noteError = $state('');
+	$effect(() => {
+		if (!open) noteError = '';
+	});
 	let adding = $state(false);
 	async function addPictures(files: File[]) {
-		if (adding) return;
+		const target = noteEditor;
+		if (adding || !target || saving) return;
+		noteError = '';
 		adding = true;
 		try {
 			for (const f of files) {
-				const picture = await app.attachments.addImage(f);
-				if (picture) noteEditor?.format({ insert: `![](${picture.file})` });
+				const picture = await app.attachments.addImage(f).catch(() => null);
+				if (!open || current !== 'note' || target !== noteEditor) return;
+				if (picture) target.format({ insert: imageLine(picture.file) });
+				else noteError = 'Couldn’t add that picture';
 			}
 		} finally {
 			adding = false;
@@ -1130,6 +1142,7 @@
 	/** A table drawn whole in Live, in its editor. */
 	let panel = $state.raw<{ embed: Embed } | null>(null);
 	const live: LiveHandlers = {
+		pictures: providePictures(app, () => space?.id ?? null),
 		open: (embed) => (panel = { embed })
 	};
 	function fromPanel(source: string | null, info = '') {
@@ -1273,7 +1286,7 @@
 						bind:this={noteEditor}
 						text={body}
 						onchange={(t) => (body = t)}
-						placeholder="Write in Markdown: # heading, - list, - [ ] to-do, **bold**, #tag, &project"
+						placeholder="Start writing…"
 						oncursor={onNoteCursor}
 						onformat={(f) => (formatting = f)}
 						onpictures={addPictures}
@@ -1297,7 +1310,9 @@
 		{/if}
 
 		<div class="status">
-			{#if current === 'task' && busyTidying}
+			{#if current !== 'task' && noteError}
+				<span class="added problem" role="alert">{noteError}</span>
+			{:else if current === 'task' && busyTidying}
 				<span class="added tidying" role="status"
 					><span class="thinking" aria-hidden="true"><Mascot size={30} /></span>Tidying…<span class="where">In the cloud, with your key</span></span
 				>
@@ -1396,7 +1411,7 @@
 					><Icon name={tidied ? 'undo' : 'sparkle'} size={20} />{#if !phone.current}<span>{tidied ? 'As written' : 'Tidy'}</span>{/if}</button
 				>
 			{/if}
-			<button type="submit" class="send" disabled={!canSave} aria-label={current === 'task' ? 'Add task' : 'Save'} title={current === 'task' ? 'Add task (Enter)' : 'Save (Ctrl Enter)'}>
+			<button type="submit" class="send" disabled={!canSave || saving || (current === 'note' && adding)} aria-label={current === 'task' ? 'Add task' : 'Save'} title={current === 'task' ? 'Add task (Enter)' : 'Save (Ctrl Enter)'}>
 				<Icon name="send" size={22} />{#if !phone.current}<span>{current === 'task' ? 'Add task' : 'Save'}</span>{/if}
 			</button>
 		</div>
@@ -1693,8 +1708,9 @@
 	.mk[data-mark='Place'] { --hue: #84cc16; }
 	/* a note's editor, as on its page, on the field's grey */
 	.note-text {
-		min-height: 240px;
-		max-height: min(52vh, 520px);
+		--ground: var(--chip);
+		/* Reserve the space up front so diagrams loading in the draft never move Save under the pointer. */
+		height: clamp(240px, 44dvh, 480px);
 		overflow-y: auto;
 		background: var(--chip);
 		border-radius: 16px;
@@ -1891,6 +1907,9 @@
 		background: var(--chip);
 		overflow-x: auto;
 		scrollbar-width: thin;
+	}
+	.add.note .bar {
+		overflow: visible;
 	}
 	.bar .gap {
 		flex: 1;
@@ -2124,7 +2143,8 @@
 		}
 		.note-text {
 			flex: 1;
-			max-height: none;
+			height: auto;
+			min-height: 0;
 		}
 		.body input:focus,
 		.body textarea:focus {
@@ -2189,6 +2209,9 @@
 		.status .ghost {
 			background: var(--fill);
 			color: var(--on);
+		}
+		.add.note .bar .value {
+			display: none;
 		}
 		.barrow {
 			padding: 10px 0 0;

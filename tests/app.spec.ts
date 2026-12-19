@@ -492,15 +492,15 @@ test.describe('Notes', () => {
 		await expect(page.getByRole('checkbox', { name: 'Pay the fee online' })).toBeVisible();
 	});
 
-	test('two notes side by side', async ({ page }) => {
+	test('legacy paired links open just the primary note', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
-		await page.getByRole('button', { name: 'Side by side' }).click();
-		await page.getByRole('dialog', { name: 'Open a note side by side' }).getByRole('button', { name: /Algorithms – midterm topics/ }).click();
+		const first = await page.locator('[data-note][aria-label="Thesis ideas"]').getAttribute('href');
+		const second = await page.locator('[data-note][aria-label="Passport renewal"]').getAttribute('data-note');
+		await page.goto(`${first}?with=${second}`);
 		await expect(page.getByRole('article', { name: 'Thesis ideas' })).toBeVisible();
-		await expect(page.getByRole('article', { name: 'Algorithms – midterm topics' })).toBeVisible();
-		await expect(page.getByRole('separator', { name: 'Resize notes' })).toBeVisible();
+		await expect(page.locator('article.pane')).toHaveCount(1);
+		await expect(page.getByRole('separator', { name: 'Resize notes' })).toHaveCount(0);
 	});
 
 	test('adds a note from Add', async ({ page }) => {
@@ -702,7 +702,7 @@ test.describe('Notes, as on the phone', () => {
 		await expect(page.locator('[data-note]')).toContainText('Reading');
 		// back from a note, the tab it was opened from
 		await page.locator('[data-note]').click();
-		await page.locator('.pane').getByRole('button', { name: 'Close', exact: true }).click();
+		await page.getByRole('button', { name: 'Back to notes' }).click();
 		await expect(views.getByRole('button', { name: 'Bookmarks' })).toHaveAttribute('aria-pressed', 'true');
 		await views.getByRole('button', { name: 'Notes' }).click();
 		await expect(page.locator('[data-note]')).toHaveCount(7);

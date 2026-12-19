@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { onDestroy, onMount, tick, untrack } from 'svelte';
-	import { goto, pushState, replaceState } from '$app/navigation';
+	import { onDestroy, tick, untrack } from 'svelte';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createVirtualizer } from '@tanstack/svelte-virtual';
 	import { measureLater } from '$lib/ui/components/measureLater';
@@ -20,7 +20,7 @@
 	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
-	import { kindParam, noteHref, notesOpenFull, scopeFrom, sectionHref, type NoteKind } from '$lib/ui/navigation';
+	import { kindParam, noteHref, scopeFrom, sectionHref, type NoteKind } from '$lib/ui/navigation';
 	import { phone, titleGone } from '$lib/ui/phone.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import { importNoteFiles, NOTE_FILES } from './importNotes';
@@ -39,7 +39,6 @@
 	/** This screen, to the model: another list screen may come before this one has gone. */
 	const me = {};
 
-	// the same words again (a note closed over the list gives the page the same address) aren't another list
 	const search = $derived(page.url.search);
 	const searchParams = $derived(new URLSearchParams(search));
 	const scope = $derived(scopeFrom({ searchParams }));
@@ -56,9 +55,7 @@
 	/** The list shown (kind, scope, filters): where it was scrolled to is kept under it. */
 	let listKey = untrack(() => search);
 	$effect(() => {
-		// a note over it that has the whole page: nobody sees the list, it waits as when another page is shown
-		if (covered) vm.hide(me);
-		else vm.show(me, kind, scope, quick);
+		vm.show(me, kind, scope, quick);
 		listKey = search;
 	});
 	onDestroy(() => vm.hide(me));
@@ -118,74 +115,16 @@
 		if (undo) toast(`“${f.name}” deleted`, undo);
 	}
 
-	// ---- a note over the list, on the computer: in the quick view, or with the whole page ----
-	/** In the history's state: the list stays the page, the browser's Back closes the note. */
-	const over = $derived(phone.current ? null : (page.state.note ?? null));
-	// in the view the last note was left in, unless the history says which (its switch: NotePane)
-	const covered = $derived(over != null && (over.full ?? notesOpenFull()));
-	const overId = $derived(over?.id ?? null);
-	/**
-	 * The note of the quick view, kept while the view goes: its parts read it one last time on their way out, after a
-	 * window made as narrow as a phone has taken [over] away (Firefox: they did, and the page stopped).
-	 */
-	let lastOverId: NoteId | null = null;
-	const shownId = $derived.by(() => (overId ? (lastOverId = overId) : lastOverId));
-	// a window made as narrow as a phone: there a note is a page of its own
-	$effect(() => {
-		if (phone.current && page.state.note) void goto(noteHref(page.state.note.id), { replaceState: true });
-	});
+	function openNote(id: NoteId, edit = false) {
+		void goto(noteHref(id, edit ? { edit: '1' } : {}), { state: { fromNotes: true } });
+	}
 
-	function openNote(id: NoteId) {
-		pushState(noteHref(id), { note: { id, below: true } });
-	}
-	function setFull(full: boolean) {
-		if (over) replaceState(noteHref(over.id), { note: { id: over.id, full, below: over.below } });
-	}
-	/** A step back is on its way: asked twice, it would leave the list too. */
-	let closing = false;
-	function closeNote() {
-		if (!over || closing) return;
-		if (!over.below) return replaceState(page.url, {});
-		closing = true;
-		history.back();
-	}
-	// closed, its card has the keyboard again
-	let opened: NoteId | null = null;
-	$effect(() => {
-		const id = overId;
-		closing = false;
-		const was = opened;
-		opened = id;
-		if (id || !was) return;
+	afterNavigate(({ from }) => {
+		const id = from?.params?.id;
+		if (!id || !from.url.pathname.startsWith('/note/')) return;
 		void tick().then(() => {
-			if (document.activeElement === document.body) scrollEl?.querySelector<HTMLElement>(`[data-note="${CSS.escape(was)}"]`)?.focus({ preventScroll: true });
+			if (document.activeElement === document.body) scrollEl?.querySelector<HTMLElement>(`[data-note="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 		});
-	});
-
-	/** Its title is the tab's, and its space's colour is around it. */
-	let headers = $state.raw<NoteHeader[]>([]);
-	$effect(() => {
-		if (overId) return app.notes.observeNoteHeaders().subscribe((v) => (headers = v));
-	});
-	const overNote = $derived(overId ? headers.find((n) => n.id === overId) : undefined);
-
-	// its code comes apart from the list's, when the list is at rest: before the first click, usually
-	let QuickView = $state.raw<typeof import('./NoteQuickView.svelte').default | null>(null);
-	const loadQuickView = () =>
-		import('./NoteQuickView.svelte').then(
-			(m) => (QuickView = m.default),
-			() => {
-				// not here (a new version, no network): its page, from the server
-				if (over) location.reload();
-			}
-		);
-	$effect(() => {
-		if (overId && !QuickView) void loadQuickView();
-	});
-	onMount(() => {
-		if (phone.current) return;
-		const timer = setTimeout(() => void loadQuickView(), 1500);
-		return () => clearTimeout(timer);
 	});
 
 	// ---- a grid of cards, drawn a row at a time where it is seen ----
@@ -269,9 +208,6 @@
 		const row = rows[Number(at.el.closest<HTMLElement>('[data-index]')?.dataset.index)];
 		const n = row?.kind === 'cards' ? row.notes.find((x) => x.id === at.el.dataset.note) : undefined;
 		if (!n) return false;
-		// over the list on the computer; a page of its own on a phone, as a tap opens it
-		const over = (edit: boolean) =>
-			phone.current ? goto(noteHref(n.id, edit ? { edit: '1' } : {})) : pushState(noteHref(n.id), { note: { id: n.id, below: true, edit } });
 		menuOf = n.id;
 		menu = {
 			x: at.x,
@@ -279,8 +215,8 @@
 			label: n.title,
 			style: spaceStyle(s.spaces.get(n.space)),
 			items: [
-				{ label: 'Open', icon: 'noteDoc', onclick: () => over(false) },
-				{ label: 'Edit', icon: 'edit', onclick: () => over(true) },
+				{ label: 'Open', icon: 'noteDoc', onclick: () => openNote(n.id) },
+				{ label: 'Edit', icon: 'edit', onclick: () => openNote(n.id, true) },
 				...(phone.current ? [] : [{ label: 'Open in a new tab', icon: 'expand', onclick: () => void window.open(noteHref(n.id), '_blank') }]),
 				{ kind: 'rule' },
 				...(n.type === 'template'
@@ -392,7 +328,7 @@
 	}
 </script>
 
-<svelte:head><title>{overNote?.title ?? (kind === 'bookmarks' ? 'Bookmarks' : 'Notes')} · Pallino</title></svelte:head>
+<svelte:head><title>{kind === 'bookmarks' ? 'Bookmarks' : 'Notes'} · Pallino</title></svelte:head>
 
 {#snippet savedFilters()}
 	<SavedFilters
@@ -418,7 +354,7 @@
 	}}
 />
 
-<div class="list" class:covered inert={over != null}>
+<div class="list">
 	<PageHeader title={s.title} subtitle={s.loaded ? s.subtitle : ''} {collapsed} more={phone.current && !quick.templates && !quick.archived ? more : []}>
 		{#snippet tabs()}
 			{#if quick.templates}
@@ -451,7 +387,6 @@
 					<button aria-pressed={asList} title="One note per row" onclick={() => setLayout(true)}><Icon name="rows" size={18} />List</button>
 				</div>
 				<Chip solid icon="filters" badge={filterCount} onclick={() => openFilters(false)}>Filters</Chip>
-				<!-- a note over the list has a menu of its own, More -->
 				{#if keeps}<MoreMenu label="Notes menu" items={more} />{/if}
 			{/if}
 		{/snippet}
@@ -503,7 +438,7 @@
 											project={n.projectId ? s.projects.get(n.projectId) : undefined}
 											showSpace={scope.space == null}
 											armed={n.id === armed}
-											onopen={phone.current ? undefined : openNote}
+											onopen={openNote}
 										/>
 									</div>
 								{:else}
@@ -515,7 +450,7 @@
 											project={n.projectId ? s.projects.get(n.projectId) : undefined}
 											showSpace={scope.space == null}
 											armed={n.id === armed}
-											onopen={phone.current ? undefined : openNote}
+											onopen={openNote}
 										/>
 									{/each}
 								</div>
@@ -548,19 +483,6 @@
 		choices={[{ label: 'Delete', danger: true, action: deleteNote.bind(null, n) }]}
 		onclose={() => (confirmDelete = null)}
 	/>
-{/if}
-
-{#if over && QuickView && shownId}
-	{#key shownId}
-		<QuickView
-			id={shownId}
-			space={overNote ? (s.spaces.get(overNote.space) ?? null) : null}
-			full={covered}
-			startEditing={over?.edit}
-			onfull={setFull}
-			onclose={closeNote}
-		/>
-	{/key}
 {/if}
 
 <Dialog open={filtersOpen} label={creating ? 'New filter' : 'Filters'} onclose={() => (filtersOpen = false)} width={540}>
@@ -638,12 +560,8 @@
 {/if}
 
 <style>
-	/* the header and the page are the frame's: this is only what a note over them keeps the keyboard from */
 	.list {
 		display: contents;
-	}
-	.list.covered {
-		visibility: hidden;
 	}
 	.panel {
 		flex-direction: column;
