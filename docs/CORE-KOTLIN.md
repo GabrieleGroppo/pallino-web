@@ -1,6 +1,6 @@
-# Add, ricorrenze, abitudini, promemoria e scadenze con il core Kotlin
+# Add, ricorrenze, promemoria e Tidy con il core Kotlin
 
-Il modulo `:core` del repository `pallino` contiene il parser di Add e le regole per ricorrenze, abitudini, promemoria e scadenze. Android usa la build JVM e il web può caricare quella Kotlin/JS su richiesta. La cartella `core/` contiene il modulo generato, i tipi, i casi di prova, la licenza e un [manifest](../core/manifest.json) con la revisione sorgente e le impronte SHA-256 dei file.
+Il modulo `:core` del repository `pallino` contiene il parser di Add e le regole per ricorrenze, abitudini, promemoria, scadenze e Tidy. Android usa la build JVM e il web può caricare quella Kotlin/JS su richiesta. La cartella `core/` contiene il modulo generato, i tipi, i casi di prova, la licenza e un [manifest](../core/manifest.json) con la revisione sorgente e le impronte SHA-256 dei file.
 
 ## Prova locale
 
@@ -18,7 +18,7 @@ Per provare i promemoria scrivi `Call tomorrow at 10am by tomorrow at 7pm ;1h`. 
 
 ## Cosa passa dal core
 
-Il contratto `src/lib/logic/add/TaskCore.ts` riguarda la lettura del testo delle task, la riscrittura con le scorciatoie, le evidenziazioni e la conversione in una task da salvare. Include anche la prossima data, la serie visibile e il risultato del completamento con le regole per le sottoattività. I punti di ingresso per Add, calendario, note e Tidy usano `parseTask`. L'interfaccia Svelte, le primitive di calendario, la risoluzione di persone e progetti, la persistenza e la sincronizzazione restano nel web. Il modulo non richiede una JVM nel browser.
+Il contratto `src/lib/logic/add/TaskCore.ts` riguarda la lettura del testo delle task, la riscrittura con le scorciatoie, le evidenziazioni e la conversione in una task da salvare. Include anche la prossima data, la serie visibile e il risultato del completamento con le regole per le sottoattività. Add, il calendario e le note usano `parseTask`. Tidy verifica l’anteprima con il parser del motore selezionato. L'interfaccia Svelte, le primitive di calendario, la risoluzione di persone e progetti, la persistenza e la sincronizzazione restano nel web. Il modulo non richiede una JVM nel browser.
 
 Android e Kotlin/JS compilano lo stesso parser per date con anno, orari, luoghi, scorciatoie, ricorrenze e promemoria. I 19 casi in `core/contracts/add.json` vengono esportati insieme al modulo e letti da JUnit e Vitest. Entrambi i parser web lasciano nel titolo i promemoria che superano il massimo numero di minuti salvabile da Android, per esempio `Test ;999999999d`.
 
@@ -28,7 +28,9 @@ Per una ricorrenza il calendario e il dettaglio usano lo stesso motore scelto pe
 
 Per i promemoria, `TaskCore.reminders` restituisce minuti locali distinti per task e verifica quando una scadenza è superata. La scheda leader controlla gli avvisi ogni 20 secondi se l’app è aperta e ha il permesso di mostrare le notifiche. `reminderWindow` ricalcola il piano al cambio di elenco, motore o anticipo automatico. Converte gli orari nel fuso corrente a ogni controllo. Se il calcolo Kotlin fallisce si può ripartire con TypeScript prima di inviare qualsiasi notifica.
 
-Per provare una terza implementazione aggiungi un adattatore che implementi `TaskCore`, registralo con un import dinamico in `coreOptions.ts` e aggiungi il nome del modulo opzionale a `vite.config.ts` e `src/service-worker.ts`. Esegui lo stesso contratto e la suite di `TaskLanguage.test.ts` anche sul nuovo adattatore, includendo i casi delle ricorrenze e dei promemoria.
+Per Tidy il browser invia una sola richiesta a Gemini quando è attiva la modalità *Cloud*. Dopo la validazione della risposta, `Tidied` sceglie il confronto e la ricostruzione dell’anteprima in base al motore attivo. Con Kotlin/JS usa `TidyDecision`. Il percorso TypeScript resta nel modulo caricato al primo uso di Tidy. Un errore nel calcolo può riutilizzare la risposta con TypeScript senza richiamare il provider. La scelta del parser e quella del provider AI sono indipendenti.
+
+Per provare una terza implementazione aggiungi un adattatore che implementi `TaskCore`, registralo con un import dinamico in `coreOptions.ts` e aggiungi il nome del modulo opzionale a `vite.config.ts` e `src/service-worker.ts`. Esegui lo stesso contratto e la suite di `TaskLanguage.test.ts` anche sul nuovo adattatore, includendo i casi delle ricorrenze, dei promemoria e di Tidy.
 
 ## Build e verifica
 
@@ -38,9 +40,10 @@ npm run build
 npm run check
 npm run test:recurrence
 npm run test:reminders
+npm run test:tidy
 npm test -- --maxWorkers=3 --minWorkers=1
 npm run check:size
-npx playwright test tests/core.spec.ts tests/reminders.spec.ts
+npx playwright test tests/core.spec.ts tests/reminders.spec.ts tests/tidy.spec.ts tests/startup.spec.ts
 npx playwright test tests/core-perf.spec.ts --project=chromium
 npx playwright test tests/reminders-perf.spec.ts
 ```
@@ -52,9 +55,29 @@ PALLINO_ROOT=/percorso/pallino npm run build:core
 PALLINO_CORE_EXPORT=/percorso/pallino/core/build/web npm run build:core
 ```
 
-La seconda opzione riceve una build già pronta. Imposta anche `PALLINO_CORE_REVISION` con il commit che l’ha prodotta se lo conosci. Quando il codice del modulo ha modifiche locali o manca la revisione di una build fornita, il manifest registra `null`. Per l’integrazione esporta da un commit pulito. `npm run check:core`, eseguito anche da `npm run build`, controlla i sei file rispetto al manifest senza accesso al repository Android. Vedi [core/LICENSE](../core/LICENSE) per il codice condiviso e [LICENSE](../LICENSE) per il progetto web.
+La seconda opzione riceve una build già pronta. Imposta anche `PALLINO_CORE_REVISION` con il commit che l’ha prodotta se lo conosci. Quando il codice del modulo ha modifiche locali o manca la revisione di una build fornita, il manifest registra `null`. Per l’integrazione esporta da un commit pulito. `npm run check:core`, eseguito anche da `npm run build`, controlla i sette file rispetto al manifest senza accesso al repository Android. Vedi [core/LICENSE](../core/LICENSE) per il codice condiviso e [LICENSE](../LICENSE) per il progetto web.
 
 Il controllo SHA-256 verifica i file distribuiti insieme. Due compilazioni dello stesso commit possono dare impronte diverse per `add.mjs`. Nella verifica del 18 dicembre 2026 variava l’ordine delle interfacce nei metadati di sei classi delle collezioni Kotlin. Entrambe le esportazioni hanno superato i 96 test di `TaskCore` e `TaskLanguage`.
+
+## Checkpoint di Tidy · 19 dicembre 2026
+
+Il [contratto di Tidy](../core/contracts/tidy.json) è esportato da `pallino` al commit `52effaf`. Contiene 20 risposte sintetiche del protocollo v2, con campi in conflitto e anteprima attesa. I test le riproducono in memoria. Il comando `npm run test:tidy` verifica anche gli errori del provider e le preferenze importate.
+
+| Situazione | Comportamento verificato |
+|---|---|
+| Data di inizio scambiata con una scadenza | Il confronto separa giorno, ora, scadenza e ora limite. Se prevalgono le regole, il testo in conflitto rimane invariato. |
+| Due spazi con lo stesso nome di progetto | Il cambio di spazio riguarda anche il progetto. Un nome sconosciuto viene filtrato dal client prima del confronto. |
+| Emoji prima di tag e promemoria | Gli intervalli usano gli stessi indici UTF-16 di Add. Si conservano anche persona, durata e ripetizione. |
+| Ora accanto a una scadenza | La rilettura dell’anteprima conserva l’ora della task per tutti i 1.440 minuti della giornata, in entrambi i motori. |
+| Risposta scartata | Data impossibile, orario non valido, priorità fuori intervallo o titolo estraneo lasciano la bozza invariata. |
+| Anteprima e ripristino | **As written** ripristina testo e spazio. Passando all’altro motore si può usare di nuovo la risposta sulla stessa bozza. |
+| Ripristino dal telefono | Il browser mostra *Off* per `OnDevice` e per i vecchi backup con Tidy automatico e `extractionMode` impostato su `Ai` o `Rules`. Anche dopo la ricarica, la scorciatoia e il salvataggio non inviano la bozza. La riesportazione conserva la preferenza ed esclude la chiave. |
+| Disattivazione da un’altra scheda | A 390 px di larghezza la bozza resta aperta, Tidy sparisce e la task viene salvata una sola volta senza inviare testo a Google. |
+| Apertura con **N** mentre si avvia SQLite | Add aspetta gli spazi e le preferenze, poi salva la task al primo invio. La prova blocca temporaneamente il caricamento del modulo WASM. |
+
+In **Profile → AI** il browser offre *Off* e *Cloud*. Un backup con preferenza locale rimane compatibile con Android e sul web viene mostrato come *Off*. In questa modalità Tidy rimane disattivato anche con una chiave presente nel browser. Android conserva i suoi provider. Le prove in Chromium e Firefox simulano le risposte di Gemini. I test del core su JVM e JS coprono tutte le 256 combinazioni di conflitti fra gli otto campi.
+
+Il core ha superato 13 test su JVM e gli stessi 13 su Node. Su Android Play debug sono passati 1.361 test con 27 saltati. Lint ha restituito 21 avvisi e zero errori. Sul Pixel 10 virtuale con API 37 la prova di Tidy ha usato una risposta simulata. Due pressioni hanno prodotto una sola richiesta. Reinstallando la build normale 0.29.0 (35) e riaprendo la task offline abbiamo ritrovato il testo originale, il tag, il promemoria e la scadenza.
 
 ## Checkpoint dei promemoria · 19 dicembre 2026
 

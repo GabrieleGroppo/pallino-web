@@ -1,4 +1,9 @@
-import { AddReading, RepeatSchedule, TaskReminders } from '../../../../core/dist/add.mjs';
+import { sameProjectName } from '$lib/data/projects/Project';
+import { sameSpaceName } from '$lib/data/spaces/Space';
+import { dateWordFor, projectKey } from '../tasks/TaskLanguage';
+import type { TaskReading } from '../tasks/TaskTidyProtocol';
+import type { TaskField } from '../tasks/Tidied';
+import { AddReading, RepeatSchedule, TaskReminders, TidyReading, TidyDecision, resolveTidyDay } from '../../../../core/dist/add.mjs';
 import { DEFAULT_DAY_PARTS } from '$lib/data/settings/AppSettings';
 import { emptyTask, type Recurrence, type Reminder, type RepeatUnit } from '$lib/data/tasks/Task';
 import { dateLabel, dateOf, isValidDate, lengthOfMonth, partsOf, weekdayName } from '../time';
@@ -9,6 +14,8 @@ const yearOf = (day: number) => partsOf(day).year;
 const calendarDay = (y: number, m: number, d: number) => isValidDate(y, m, d) ? dateOf(y, m, d) : null;
 const weekday = (day: number) => weekdayName(day, true);
 
+const tidyReading = (r: TaskReading) =>
+	new TidyReading(r.title, r.day, r.time, r.deadline, r.deadlineTime, r.priority, r.location, r.space, r.project);
 const reminders = TaskReminders.getInstance();
 const schedule = new RepeatSchedule(
 	day => {
@@ -26,6 +33,20 @@ const schedule = new RepeatSchedule(
 /** No Kotlin objects escape into Svelte state, the SQLite worker, or sync messages. */
 export const kotlinCore: TaskCore = {
 	name: 'Kotlin/JS',
+	tidy: {
+		day: (answer, repeatStart, today) => resolveTidyDay(answer.day, answer.time, repeatStart, today) ?? null,
+		review(written, rules, ai, spaceKnown) {
+			const review = new TidyDecision(tidyReading(rules), tidyReading(ai), spaceKnown, sameSpaceName, sameProjectName);
+			return {
+				disagreements: review.disagreements as TaskField[],
+				retitled: review.retitled,
+				changes: aiWins => review.changes(aiWins),
+				movesProject: aiWins => review.movesProject(aiWins),
+				textOnAdd: (places, now, parts) => review.textOnAdd(written, places, now, parts.morning, parts.afternoon,
+					parts.evening, yearOf, calendarDay, dateLabel, weekday, dateWordFor, projectKey)
+			};
+		}
+	},
 	reminders: {
 		times(t, lead) {
 			const at: number[] = [];

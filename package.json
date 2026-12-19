@@ -23,6 +23,7 @@
 		"build:core": "node scripts/core.mjs",
 		"check:core": "node scripts/core.mjs --check",
 		"test:recurrence": "vitest run src/lib/logic/tasks/recurrence.test.ts src/lib/data/tasks/local/recurrence.test.ts src/lib/logic/calendar/calendar.test.ts",
+		"test:tidy": "vitest run src/lib/logic/tasks/tidy.test.ts src/lib/logic/tasks/tidyContract.test.ts src/lib/data/settings/AppSettings.test.ts src/lib/data/ai/TidyTask.test.ts",
 		"test:reminders": "vitest run src/lib/logic/tasks/reminderSchedule.test.ts src/lib/logic/tasks/reminders.test.ts src/lib/ui/notify/reminders.test.ts"
 	},
 	"devDependencies": {

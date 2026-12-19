@@ -1,4 +1,5 @@
 import type { DayParts } from '$lib/data/settings/AppSettings';
+import type { TidyCore } from '../tasks/Tidied';
 import type { LocalDateTime } from '../time';
 import { webReminders, type ReminderCore } from '../tasks/reminders';
 import { webRecurrence, type RecurrenceCore } from '../tasks/recurrence';
@@ -11,6 +12,8 @@ export interface TaskCore {
 	readonly name: string;
 	readonly recurrence: RecurrenceCore;
 	readonly reminders: ReminderCore;
+	/** The TypeScript implementation stays in the lazy Tidy chunk. */
+	readonly tidy: TidyCore | null;
 	parse(text: string, places: string[], now: LocalDateTime, dayParts?: DayParts): ParsedTask;
 }
 
@@ -18,5 +21,6 @@ export const webCore: TaskCore = {
 	name: 'TypeScript',
 	recurrence: webRecurrence,
 	reminders: webReminders,
+	tidy: null,
 	parse: (text, places, now, dayParts) => new TaskParse(text, places, now, dayParts)
 };

@@ -1,11 +1,12 @@
 {
-  "revision": "44e064f1598872e8841e0489addad34c3bb5fafa",
+  "revision": "52effafbb0a137fa2082771d6eda6c6f89fe072d",
   "sha256": {
-    "dist/add.mjs": "a9f1175d7938df9f588f89d6c6762047b558e668bb085c5f44049369d7ab3840",
-    "dist/add.d.mts": "e41f3e1a8f095a80ce36f620848594d7f34f39b546bc10d0bc4989821b5b4eef",
+    "dist/add.mjs": "fd86795e47071b49704127e204d4325329bff7ddad8d20234054fd61938cd663",
+    "dist/add.d.mts": "06275ae16199d829ebb990f91708689a76c8cba837d6e7d9beefb61c0c6c51c9",
     "contracts/add.json": "0d512f50d8c416485ec6b71319600980607f693ae56d1f2712310286ec96116b",
     "contracts/recurrence.json": "98ea553953e739f44307a56a1cdde2a1c7305d4f7760d4b23178cf491f5d07b8",
     "contracts/reminders.json": "da70abaa0e54471d0f26ffe88ff8caf4e8e173d3dfc94f73dd7b29112d7972ab",
+    "contracts/tidy.json": "4b4343a48cef51d8f6116171f8065c1fc7e7ceba9acada2a0a7e9b4b38e3951e",
     "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0"
   }
 }

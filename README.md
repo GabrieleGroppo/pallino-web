@@ -25,9 +25,9 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   task su Add**, nelle parole di Add (*tomorrow*, *at 19:00*, *by mon*, *!!*), in quello spazio e progetto; *As written*
   (sul pulsante, ora acceso, e nella riga sotto il campo) la rimette com'era scritta. Ciò che era scritto resta nella
   pagina della task, in *Written as*. Gira su Gemini (`gemini-3.5-flash-lite`) con la chiave Google AI Studio
-  dell'utente, messa in **Profilo → AI** (una sola scelta, come sul telefono dalla 0.25: *Off*, *On the phone*, qui
-  spenta perché un computer non ha il modello del telefono, o *Cloud*; salvata in `aiMode`) e tenuta solo in questo
-  browser (mai nel database, nei backup o in Pallino Cloud); il browser chiama Google direttamente. Lì anche *Tidy as
+  dell'utente. In **Profilo → AI** puoi scegliere *Off* o *Cloud*. Una preferenza locale importata dal telefono
+  equivale a *Off* sul web. Il browser chiama Google direttamente e conserva la chiave solo in questo browser,
+  fuori dal database, dai backup e da Pallino Cloud. Lì anche *Tidy as
   tasks are saved* (ogni task riordinata dopo il salvataggio, con Undo) e *When AI and rules disagree* (Rules o AI).
 - **Board** (*List | Board | Calendar* in alto, o `V`; sul telefono nel ⋯): le task in colonne, come una kanban, raggruppate (il chip *Group by*, nella riga di All e Today) per stato
   (To do, In progress, Completed), data, priorità, progetto, persona o spazio. Una scheda trascinata in un'altra

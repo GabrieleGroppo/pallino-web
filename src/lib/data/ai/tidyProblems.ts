@@ -9,13 +9,15 @@ import type { Tidied } from '$lib/logic/tasks/Tidied';
 const MAX_INPUT_BYTES = 2000;
 
 /** Why there is no AI reading. */
-export type TidyProblem = 'keyMissing' | 'keyRejected' | 'rateLimited' | 'offline' | 'inputTooLong' | 'invalidResponse' | 'failed';
+export type TidyProblem = 'disabled' | 'keyMissing' | 'keyRejected' | 'rateLimited' | 'offline' | 'inputTooLong' | 'invalidResponse' | 'failed';
 
 export type TidyResult = { kind: 'done'; tidied: Tidied } | { kind: 'problem'; reason: TidyProblem };
 
 /** Why a task couldn't be tidied, as Add and the toast say it (tidyProblem in CaptureViewModel.kt). */
 export function tidyProblemMessage(reason: TidyProblem): string {
 	switch (reason) {
+		case 'disabled':
+			return 'AI is off in this browser.';
 		case 'keyMissing':
 			return 'Tidy runs in the cloud: add your Google AI Studio key in Profile → AI.';
 		case 'keyRejected':

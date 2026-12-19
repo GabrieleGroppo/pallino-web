@@ -352,9 +352,9 @@ web aveva già) e l'**occhio della Timeline**. Focus resta escluso. Fatto, ognun
   i path di `Icons.kt`; un clic sull'icona di un progetto, nella sua scheda di Spaces, ne sceglie un'altra. Il backup la
   tiene in un campo suo; Pallino Cloud solo il nome, come il telefono (fino alla 0.29: sotto, «Icone dei progetti
   sincronizzate»).
-- **AI, una sola scelta** (0.25): *Off*, *On the phone* o *Cloud* in Profilo, salvata in `aiMode` (e nelle chiavi che
-  leggevano le versioni prima); *On the phone* qui è spenta, un computer non ha il modello del telefono; una chiave già
-  salvata la fa *Cloud*. Tidy è in Add solo con l'AI nel cloud.
+- **AI nel browser**. Il profilo mostra *Off* e *Cloud*. Una preferenza `OnDevice` importata rimane nei dati
+  compatibili con il telefono. Nel browser appare come *Off* e impedisce richieste anche con una chiave salvata.
+  Add offre Tidy solo con *Cloud*.
 - **Task nelle note** (0.25, dati): una riga `[[ts:<id>|Titolo]]` è la task stessa (`logic/notes/noteTaskRefs.ts`,
   porto di `NoteTaskRefs.kt` con i suoi test; `ui/notes/NoteTaskBlock.svelte`), in Live (un widget a blocco con
   `atomicRanges`: il cursore non ci si ferma mai, `Backspace` e `Canc` accanto la tolgono) e nell'anteprima; il pannello
@@ -706,7 +706,7 @@ prima e dopo il lavoro sulle note senza testo; tre esecuzioni per condizione, va
   `schema/room/`; il job `room-schema` della CI lo confronta con quello dell'app quando ha un token di lettura
   (`PALLINO_APP_TOKEN`).
 - **Logica**. Il [core Kotlin/JS condiviso con Android](CORE-KOTLIN.md) copre Add, le ricorrenze nel
-  calendario, il completamento, le serie, gli orari dei promemoria e le scadenze nella lista delle task.
+  calendario, il completamento, le serie, gli orari dei promemoria, le scadenze e l’anteprima di Tidy.
   Si sceglie in Add per la scheda corrente. TypeScript rimane il predefinito e gestisce filtri, note
   e ricerca. La scheda leader controlla il fuso e invia le notifiche con l’app aperta. Il Markdown in
   linea è uno scanner invece della regex con quantificatori possessivi (che JavaScript non ha), e uno stile non cerca

@@ -10,6 +10,8 @@
 
 ### Changed
 
+- Nel browser **Profile → AI** offre solo **Off** e **Cloud**. Una preferenza locale importata dal telefono appare come **Off** e resta disponibile nei backup.
+- Con il motore Kotlin/JS, Tidy confronta la risposta cloud con la bozza e ricostruisce l’anteprima con le stesse regole di Android.
 - In Profile, **Save name** salva nome e cognome insieme. Con Pallino Cloud richiede entrambi i campi e avvia la sincronizzazione.
 - Con il lucchetto chiuso la nota resta nello stesso editor, solo in lettura: le due modalità sono identiche e il lucchetto non sposta la pagina. **Ctrl+F** cerca in tutta la nota, anche nelle parti fuori schermo, e un clic su un link lo apre.
 - Le note hanno un testo un po’ più piccolo, titoli più distinti e più spazio tra i blocchi. Le righe vuote sono basse e il secondo livello di un elenco ha un cerchio vuoto.
@@ -17,6 +19,7 @@
 ### Fixed
 
 - Se premi **N** durante l’avvio, Add aspetta che siano pronti gli spazi e accetta il primo invio.
+- Tidy conserva tag, persone e promemoria anche se la bozza inizia con un’emoji.
 - Al cambio dell’ora i promemoria arrivano nell’ordine corretto. Gli avvisi della stessa task che coincidono producono una sola notifica.
 - Nell’elenco delle task una scadenza con orario viene evidenziata appena superato il minuto indicato, anche se è ancora oggi.
 - Una ricorrenza mensile del 31 torna al 31 dopo febbraio, anche se nel frattempo cambi il titolo.

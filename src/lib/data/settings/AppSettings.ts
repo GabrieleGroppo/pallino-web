@@ -152,6 +152,16 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 export type AiMode = 'Off' | 'OnDevice' | 'Cloud';
 
+/** A phone's local choice stays in its backup. Only Cloud enables AI in this browser. */
+export function browserAiMode(mode: AiMode): 'Off' | 'Cloud' {
+	return mode === 'Cloud' ? 'Cloud' : 'Off';
+}
+
+/** Old web installs used the key alone for Tidy. Never override a mode imported from the phone. */
+export function canRestoreCloudFromKey(rows: Record<string, string>): boolean {
+	return rows.aiMode == null && rows.extractionMode == null && rows.aiCloudSteps == null;
+}
+
 /** The steps AI does on the phone (data/ai/AiStep.kt): with AI in the cloud, all of them are there. */
 const AI_STEPS = ['TaskExtraction', 'PhotoText', 'TaskTidy'];
 

@@ -10,6 +10,7 @@ import type { PlaceRepository } from '$lib/data/places/PlaceRepository';
 import { SqlitePlaceRepository } from '$lib/data/places/local/SqlitePlaceRepository';
 import type { ProjectRepository } from '$lib/data/projects/ProjectRepository';
 import { SqliteProjectRepository } from '$lib/data/projects/local/SqliteProjectRepository';
+import { canRestoreCloudFromKey } from '$lib/data/settings/AppSettings';
 import type { SettingsRepository } from '$lib/data/settings/SettingsRepository';
 import { SqliteSettingsRepository } from '$lib/data/settings/local/SqliteSettingsRepository';
 import type { SpaceRepository } from '$lib/data/spaces/SpaceRepository';
@@ -100,7 +101,7 @@ export function app(): AppContainer {
 	const aiKey = new BrowserAiKeyStore();
 	// a key saved before AI was one choice (0.25): AI is in the cloud, as Tidy was
 	void store.settings.current().then((rows) => {
-		if (rows.aiMode == null && aiKey.load()) void settings.update((s) => ({ ...s, aiMode: 'Cloud' }));
+		if (aiKey.load() && canRestoreCloudFromKey(rows)) void settings.update((s) => ({ ...s, aiMode: 'Cloud' }));
 	});
 	let tidy: Promise<TidyTask> | undefined;
 	container = {

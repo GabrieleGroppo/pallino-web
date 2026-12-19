@@ -7,7 +7,7 @@ import { sameSpaceName } from '$lib/data/spaces/Space';
 import type { NewTask } from '$lib/data/tasks/Task';
 import type { Clock } from '$lib/data/time/Clock';
 import { MAX_INPUT_BYTES, SYSTEM, parseTidy, tidyInput, type TaskTidyRequest } from '$lib/logic/tasks/TaskTidyProtocol';
-import { Tidied, readingOf } from '$lib/logic/tasks/Tidied';
+import { Tidied, readingOf, tidyDay } from '$lib/logic/tasks/Tidied';
 import { dayOfMoment } from '$lib/logic/time';
 import type { AiKeyStore } from './AiKey';
 import { answerText, generateJson } from './gemini';
@@ -17,20 +17,19 @@ import type { TidyProblem, TidyResult } from './tidyProblems';
 const MAX_OUTPUT_TOKENS = 2048;
 
 /**
- * Tidies a task written on Add with AI (logic/tasks/TidyTask.kt): in the cloud, with the user's key, as a computer has
- * no model of its own. The AI gets what was written, what the rules read in it and the user's spaces (their prompts and
+ * Tidies a task in the cloud with the user's key when Cloud is selected in Profile.
+ * The AI gets what was written, what the rules read in it and the user's spaces (their prompts and
  * projects), and gives its own reading back, with the space and project the task belongs in. Nothing is saved here:
  * [Tidied.applyTo] and [Tidied.textOnAdd] say what the task becomes.
  */
 export class TidyTask {
 	constructor(
-		private readonly key: AiKeyStore,
-		private readonly settings: SettingsRepository,
-		private readonly spaces: SpaceRepository,
-		private readonly projects: ProjectRepository,
+		private readonly key: Pick<AiKeyStore, 'load'>,
+		private readonly settings: Pick<SettingsRepository, 'observeSettings'>,
+		private readonly spaces: Pick<SpaceRepository, 'observeSpaces'>,
+		private readonly projects: Pick<ProjectRepository, 'observeProjects'>,
 		private readonly clock: Clock
 	) {}
-
 
 	/**
 	 * [written] tidied, given [rules]: the task the rules of Add read in it (with its space and project).
@@ -43,6 +42,7 @@ export class TidyTask {
 		const key = this.key.load();
 		if (key == null) return problem('keyMissing');
 		const [s, allSpaces, allProjects] = await Promise.all([first(this.settings.observeSettings()), first(this.spaces.observeSpaces()), first(this.projects.observeProjects())]);
+		if (s.aiMode !== 'Cloud') return problem('disabled');
 		const now = this.clock.now();
 		const rulesReading = {
 			...readingOf(rules),
@@ -81,7 +81,7 @@ export class TidyTask {
 			return problem('invalidResponse');
 		}
 		// as when it's written: a repeat starts on its first day, which the rules know; a time alone is today
-		const day = answer.day ?? (rules.recurrence != null ? rules.day : null) ?? (answer.time != null ? dayOfMoment(now) : null);
+		const day = tidyDay(answer, rules.recurrence != null ? rules.day : null, dayOfMoment(now));
 		// the names it gave, as the space and project they are
 		const space = answer.space == null ? undefined : allSpaces.find((x) => sameSpaceName(x.name, answer.space!));
 		const project = space && answer.project != null ? allProjects.find((p) => p.space === space.id && sameProjectName(p.name, answer.project!)) : undefined;
@@ -91,7 +91,7 @@ export class TidyTask {
 	/** Whether tasks are tidied as they are saved, and the AI can do it now; and whether its reading wins then. */
 	async onSave(): Promise<{ on: boolean; aiWins: boolean }> {
 		const s = await first(this.settings.observeSettings());
-		return { on: s.tidyOnSave && this.key.load() != null, aiWins: s.tidyAiWins };
+		return { on: s.aiMode === 'Cloud' && s.tidyOnSave && this.key.load() != null, aiWins: s.tidyAiWins };
 	}
 }
 

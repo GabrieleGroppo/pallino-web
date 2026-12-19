@@ -4,19 +4,37 @@ import { DEFAULT_DAY_PARTS, type DayParts } from '$lib/data/settings/AppSettings
 import { sameSpaceName } from '$lib/data/spaces/Space';
 import type { NewTask } from '$lib/data/tasks/Task';
 import { dayOfMoment, weekdayName, type LocalDate, type LocalDateTime, type LocalTime } from '$lib/logic/time';
-import { parseTask } from '$lib/logic/add/activeCore.svelte';
-import type { ParsedTask } from '$lib/logic/add/TaskCore';
+import { withTaskCore } from '$lib/logic/add/activeCore.svelte';
+import { webCore, type ParsedTask, type TaskCore } from '$lib/logic/add/TaskCore';
 import { dateWordFor, formatTime, prioMarks, projectKey, type TaskMark } from './TaskLanguage';
 import { timeOf } from './reminders';
 import type { TaskReading } from './TaskTidyProtocol';
 
 /*
- * What Tidy made of a task (logic/tasks/Tidied.kt and TidiedText.kt on the Android branch that brings it): the rules'
+ * What Tidy made of a task (logic/tasks/Tidied.kt and TidiedText.kt): the rules'
  * reading and the AI's, where they disagree, what the task becomes, and the AI's reading written back in Add's words.
  */
 
 /** What the rules of Add and the AI can read differently in a task, and where they put it. */
 export type TaskField = 'Day' | 'Time' | 'Deadline' | 'DeadlineTime' | 'Priority' | 'Location' | 'Space' | 'Project';
+
+export interface TidyCore {
+	day(answer: TaskReading, repeatStart: LocalDate | null, today: LocalDate): LocalDate | null;
+	review(written: string, rules: TaskReading, ai: TaskReading, spaceKnown: boolean): Review;
+}
+
+interface Review {
+	readonly disagreements: TaskField[];
+	readonly retitled: boolean;
+	changes(aiWins: boolean): boolean;
+	movesProject(aiWins: boolean): boolean;
+	textOnAdd(places: string[], now: LocalDateTime, dayParts: DayParts): string;
+}
+
+export function tidyDay(answer: TaskReading, repeatStart: LocalDate | null, today: LocalDate): LocalDate | null {
+	return withTaskCore(core => core.tidy ? core.tidy.day(answer, repeatStart, today) :
+		answer.day ?? repeatStart ?? (answer.time != null ? today : null));
+}
 
 /**
  * A task as written on Add ([written]), read by the rules ([rules]) and by the AI ([ai]). Where the two agree, the AI
@@ -25,7 +43,7 @@ export type TaskField = 'Day' | 'Time' | 'Deadline' | 'DeadlineTime' | 'Priority
  * can't end up on a task without that date.
  */
 export class Tidied {
-	readonly disagreements: TaskField[];
+	private readonly decision: Review;
 
 	constructor(
 		readonly written: string,
@@ -36,33 +54,22 @@ export class Tidied {
 		/** The project [ai] puts the task in, in [aiSpace]; null for none, or a new one. */
 		readonly aiProject: ProjectId | null = null
 	) {
-		const d: TaskField[] = [];
-		if (rules.day !== ai.day) d.push('Day');
-		if (rules.time !== ai.time) d.push('Time');
-		if (rules.deadline !== ai.deadline) d.push('Deadline');
-		if (rules.deadlineTime !== ai.deadlineTime) d.push('DeadlineTime');
-		if (rules.priority !== ai.priority) d.push('Priority');
-		if (place(rules.location) !== place(ai.location)) d.push('Location');
-		const sameSpace = same(rules.space, ai.space, sameSpaceName);
-		if (!sameSpace && aiSpace != null) d.push('Space');
-		// a project is of its space: another space is another project, even of the same name
-		if (!same(rules.project, ai.project, sameProjectName) || (d.includes('Space') && (rules.project != null || ai.project != null))) d.push('Project');
-		this.disagreements = d;
+		this.decision = withTaskCore(core => this.review(core));
 	}
 
-	/** The AI words the task otherwise than the rules left it. */
-	get retitled(): boolean {
-		return this.ai.title !== this.rules.title;
+	private review(core: TaskCore): Review {
+		const { written, rules, ai, aiSpace } = this;
+		return core.tidy?.review(written, rules, ai, aiSpace != null) ?? new WebReview(written, rules, ai, aiSpace != null);
 	}
 
-	/** Whether [applyTo] puts the task in the AI's space or project: then the "&project" written isn't where it goes. */
-	movesProject(aiWins: boolean): boolean {
-		return aiWins && (this.disagreements.includes('Space') || this.disagreements.includes('Project'));
-	}
+	get disagreements() { return this.decision.disagreements; }
+	get retitled() { return this.decision.retitled; }
+	changes(aiWins: boolean) { return this.decision.changes(aiWins); }
+	movesProject(aiWins: boolean) { return this.decision.movesProject(aiWins); }
 
-	/** Whether [applyTo] changes a task the rules read. */
-	changes(aiWins: boolean): boolean {
-		return this.disagreements.length === 0 ? this.retitled : aiWins;
+	/** A cached answer may be previewed again with another engine. Never repeat the provider request. */
+	textOnAdd(places: string[], now: LocalDateTime, dayParts: DayParts = DEFAULT_DAY_PARTS): string {
+		return withTaskCore(core => this.review(core).textOnAdd(places, now, dayParts));
 	}
 
 	/**
@@ -109,6 +116,42 @@ export class Tidied {
 		return t;
 	}
 
+}
+
+/** Independent TypeScript implementation for the default engine and recovery. */
+class WebReview implements Review {
+	readonly disagreements: TaskField[];
+
+	constructor(readonly written: string, readonly rules: TaskReading, readonly ai: TaskReading, spaceKnown: boolean) {
+		const d: TaskField[] = [];
+		if (rules.day !== ai.day) d.push('Day');
+		if (rules.time !== ai.time) d.push('Time');
+		if (rules.deadline !== ai.deadline) d.push('Deadline');
+		if (rules.deadlineTime !== ai.deadlineTime) d.push('DeadlineTime');
+		if (rules.priority !== ai.priority) d.push('Priority');
+		if (place(rules.location) !== place(ai.location)) d.push('Location');
+		const sameSpace = same(rules.space, ai.space, sameSpaceName);
+		if (!sameSpace && spaceKnown) d.push('Space');
+		// a project is of its space: another space is another project, even of the same name
+		if (!same(rules.project, ai.project, sameProjectName) || (d.includes('Space') && (rules.project != null || ai.project != null))) d.push('Project');
+		this.disagreements = d;
+	}
+
+	/** The AI words the task otherwise than the rules left it. */
+	get retitled(): boolean {
+		return this.ai.title !== this.rules.title;
+	}
+
+	/** Whether [applyTo] puts the task in the AI's space or project: then the "&project" written isn't where it goes. */
+	movesProject(aiWins: boolean): boolean {
+		return aiWins && (this.disagreements.includes('Space') || this.disagreements.includes('Project'));
+	}
+
+	/** Whether [applyTo] changes a task the rules read. */
+	changes(aiWins: boolean): boolean {
+		return this.disagreements.length === 0 ? this.retitled : aiWins;
+	}
+
 	/**
 	 * The AI's reading written back in Add's words, to go in its field: the AI's title, the marks the rules read where
 	 * the AI agrees, as they were written ("domani alle 7"), and Add's own for what it reads otherwise, as the bar's
@@ -121,7 +164,7 @@ export class Tidied {
 	textOnAdd(places: string[], now: LocalDateTime, dayParts: DayParts = DEFAULT_DAY_PARTS): string {
 		const written = this.written;
 		const ai = this.ai;
-		const before = parseTask(written, places, now, dayParts);
+		const before = webCore.parse(written, places, now, dayParts);
 		const today = dayOfMoment(now);
 		const d = this.disagreements;
 		const moved = this.movesProject(true);
@@ -152,7 +195,8 @@ export class Tidied {
 			const keep: boolean[] = Array(written.length).fill(false);
 			for (const m of before.marks) if (!goes(m.mark)) for (let i = m.start; i < m.end; i++) keep[i] = true;
 			for (const m of before.marks) if (goes(m.mark)) for (let i = m.start; i < m.end; i++) keep[i] = false;
-			return Array.from(written, (c, i) => (keep[i] ? c : ' '))
+			// Mark offsets count UTF-16 code units, including both halves of an emoji.
+			return written.split('').map((c, i) => (keep[i] ? c : ' '))
 				.join('')
 				.replace(/\s+/gu, ' ')
 				.trim();
@@ -187,7 +231,7 @@ export class Tidied {
 	/** Whether [text], read by the rules, is the task as the AI read it: what it reads, and what the rules alone do. */
 	private readsAsAi(text: string, before: ParsedTask, places: string[], now: LocalDateTime, dayParts: DayParts, moved: boolean): boolean {
 		const ai = this.ai;
-		const parse = parseTask(text, places, now, dayParts);
+		const parse = webCore.parse(text, places, now, dayParts);
 		const task = parse.toTask('' as SpaceId);
 		const was = before.toTask('' as SpaceId);
 		const read = readingOf(task);

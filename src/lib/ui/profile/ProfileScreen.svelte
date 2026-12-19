@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount, tick } from 'svelte';
 	import type { SpaceId } from '$lib/data/ids';
-	import { DAY_PART_ORDER, NOTE_FONTS, type AppTheme, type DayPart, type ThemeMode } from '$lib/data/settings/AppSettings';
+	import { browserAiMode, DAY_PART_ORDER, NOTE_FONTS, type AppTheme, type DayPart, type ThemeMode } from '$lib/data/settings/AppSettings';
 	import { NOTE_FONT_LOOKS, THEME_LOOKS, offeredThemes } from '$lib/ui/theme/themes';
 	import { isoTime, parseIsoTime } from '$lib/logic/time';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
@@ -258,15 +258,13 @@
 			<h2>AI</h2>
 			<span class="field" id="ai-mode-label">AI</span>
 			<div class="seg" role="radiogroup" aria-labelledby="ai-mode-label">
-				{#each [['Off', 'Off'], ['OnDevice', 'On the phone'], ['Cloud', 'Cloud']] as const as [id, label] (id)}
-					<button role="radio" aria-checked={s.settings.aiMode === id} onclick={() => vm.update((x) => ({ ...x, aiMode: id }))}>{label}</button>
+				{#each ['Off', 'Cloud'] as const as mode (mode)}
+					<button role="radio" aria-checked={browserAiMode(s.settings.aiMode) === mode} onclick={() => vm.update((x) => ({ ...x, aiMode: mode }))}>{mode}</button>
 				{/each}
 			</div>
-			<p class="help">
-				One choice for every step, as on the phone.
-				{#if s.settings.aiMode === 'OnDevice'}The phone uses its own model; a computer hasn't it, so AI is off here.{:else if s.settings.aiMode === 'Off'}Tasks are read by Add's rules alone.{:else}With your Google AI Studio key, from this browser.{/if}
-			</p>
-			{#if s.settings.aiMode === 'Cloud'}
+			{#if s.settings.aiMode !== 'Cloud'}
+				<p class="help">Tasks are read by Add's rules alone.</p>
+			{:else}
 			<p class="help">
 				<Icon name="sparkle" size={14} /> <b>Tidy</b>, on Add, has AI put a task in order and in its place: “devo ritirare il pane domani alle 7” becomes
 				“Ritira il pane”, tomorrow at 7, in the space and project it belongs in. It runs on Google's Gemini with your own Google AI Studio key: what you

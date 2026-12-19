@@ -122,3 +122,27 @@ export declare namespace TaskReminders {
         }
     }
 }
+export declare function resolveTidyDay(day: Nullable<number>, time: Nullable<number>, repeatStart: Nullable<number>, today: number): Nullable<number>;
+export declare class TidyReading {
+    constructor(title: string, day: Nullable<number>, time: Nullable<number>, deadline: Nullable<number>, deadlineTime: Nullable<number>, priority: Nullable<number>, location: Nullable<string>, space: Nullable<string>, project: Nullable<string>);
+}
+export declare namespace TidyReading {
+    /** @deprecated $metadata$ is used for internal purposes, please don't use it in your code, because it can be removed at any moment */
+    namespace $metadata$ {
+        const constructor: abstract new () => TidyReading;
+    }
+}
+export declare class TidyDecision {
+    constructor(rules: TidyReading, ai: TidyReading, spaceKnown: boolean, sameSpaceName: (p0: string, p1: string) => boolean, sameProjectName: (p0: string, p1: string) => boolean);
+    get disagreements(): Array<string>;
+    get retitled(): boolean;
+    changes(aiWins: boolean): boolean;
+    movesProject(aiWins: boolean): boolean;
+    textOnAdd(written: string, places: Array<string>, now: number, morning: number, afternoon: number, evening: number, yearOf: (p0: number) => number, dateOf: (p0: number, p1: number, p2: number) => Nullable<number>, dateLabel: (p0: number) => string, weekdayName: (p0: number) => string, dateWordFor: (p0: number, p1: number) => string, projectKey: (p0: string) => string): string;
+}
+export declare namespace TidyDecision {
+    /** @deprecated $metadata$ is used for internal purposes, please don't use it in your code, because it can be removed at any moment */
+    namespace $metadata$ {
+        const constructor: abstract new () => TidyDecision;
+    }
+}

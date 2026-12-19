@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, settingsFromRows, settingsToRows } from './AppSettings';
+import { browserAiMode, canRestoreCloudFromKey, DEFAULT_SETTINGS, settingsFromRows, settingsToRows } from './AppSettings';
 
 describe('settings', () => {
 	it('keeps the theme under the keys Android saves it with, so a backup moves it (AppTheme.read)', () => {
@@ -24,4 +24,25 @@ describe('settings', () => {
 		expect(settingsFromRows({ noteFont: 'comic' }).noteFont).toBe('theme');
 		expect(settingsToRows({ ...DEFAULT_SETTINGS, noteFont: 'quattro' }).noteFont).toBe('quattro');
 	});
+});
+
+it('keeps the Android local preference through a backup but presents it as Off on the web', () => {
+	const legacy: Record<string, string>[] = [{ aiMode: 'OnDevice' }, { extractionMode: 'LocalAi' }, { extractionMode: 'Ai' }];
+	for (const rows of legacy) {
+		const settings = settingsFromRows({ ...rows, tidyOnSave: 'true' });
+		expect(canRestoreCloudFromKey(rows)).toBe(false);
+		expect(browserAiMode(settings.aiMode)).toBe('Off');
+		expect(settingsToRows(settings).aiMode).toBe('OnDevice');
+	}
+	expect(browserAiMode(settingsFromRows({ aiMode: 'Cloud' }).aiMode)).toBe('Cloud');
+});
+
+it('restores a pre-mode web key only where there is no explicit choice', () => {
+	expect(canRestoreCloudFromKey({})).toBe(true);
+	expect(canRestoreCloudFromKey({ tidyOnSave: 'true' })).toBe(true);
+	expect(canRestoreCloudFromKey({ aiMode: 'Off' })).toBe(false);
+	expect(canRestoreCloudFromKey({ aiMode: 'Cloud' })).toBe(false);
+	expect(canRestoreCloudFromKey({ extractionMode: 'Rules', tidyOnSave: 'true' })).toBe(false);
+	expect(canRestoreCloudFromKey({ aiCloudSteps: '' })).toBe(false);
+	expect(canRestoreCloudFromKey({ extractionMode: 'Ai', aiCloudSteps: 'TaskTidy' })).toBe(false);
 });
