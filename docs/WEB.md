@@ -136,6 +136,9 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   passava da 544 a 407 px mentre arrivava). Ora:
   - `ui/notes/drawAhead.ts` fa disegnare a CodeMirror più pagina nel verso in cui si va, tanto più quanto si va veloci
     (da 250 a 1.200 px), e tiene ciò che c'è già finché serve; un salto a un titolo disegna solo dove arriva.
+    Al massimo 600 px per volta: disegnare tutto in un colpo dava un fotogramma da 150 ms alla partenza. Nella nota da
+    150 KB, con la CPU 4× più lenta, il fotogramma peggiore è di 117 ms scorrendo a 400 px a fotogramma (133 prima) e di
+    83-100 ms scrivendo (come prima); i bordi vuoti sono zero fino a 9.000 px/s, e a 4.000 con la CPU 4× più lenta.
   - `ui/notes/keptDom.ts` mette da parte gli elementi che escono dalla vista (gli ultimi 60) e li ridà uguali: diagrammi,
     formule, tabelle, callout, immagini e task estendono `KeptWidget` invece di `WidgetType`.
   - Le misure delle immagini si leggono dal database prima di disegnare la nota (`NotePictures.ready`).

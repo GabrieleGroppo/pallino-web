@@ -35,7 +35,9 @@ const LEFT = 250;
 const MOST = 1200;
 /** What is drawn beyond that each time: the page goes this far before more is. */
 const MORE = 500;
-/** What stays drawn on either side, as long as it was: a page that turns back finds it. */
+/** The most drawn at once, in px: a page that starts fast is drawn further ahead in a few frames, none of them long. */
+const STEP = 600;
+/** What stays drawn on either side while the page goes, as long as it was: one that turns back finds it. */
 const KEPT = 1000;
 /** When more than this is drawn past an edge, what is over [KEPT] goes. */
 const OVER = 2 * KEPT;
@@ -90,10 +92,12 @@ function drawAhead(sight: Sight) {
 	let measuring = false;
 	/** What is drawn now, when it was found that it isn't what should be. */
 	let now: Drawn | null = null;
+	/** Where the page was when more was drawn: until it goes on, that will do, and the next [STEP] is for the next frame. */
+	let drewAt: number | null = null;
 	const enough = (drawn: Drawn) => {
 		const first = sight.lineBlockAt(drawn.from);
 		const last = sight.lineBlockAt(drawn.to);
-		const ahead = aheadOf(Math.abs(speed));
+		const ahead = drewAt === sight.visibleTop ? ALWAYS : aheadOf(Math.abs(speed));
 		const above = speed < 0 ? ahead : ALWAYS;
 		const below = speed > 0 ? ahead : ALWAYS;
 		return (
@@ -118,10 +122,16 @@ function drawAhead(sight: Sight) {
 		moved();
 		const ahead = aheadOf(Math.abs(speed)) + MORE;
 		const { visibleTop, visibleBottom } = sight;
-		let { from } = sight.lineBlockAtHeight(visibleTop - (speed < 0 ? ahead : MORE));
-		let { to } = sight.lineBlockAtHeight(visibleBottom + (speed > 0 ? ahead : MORE));
-		// with what is drawn already, if it is still near: only what comes is made
-		if (now && now.from <= to && now.to >= from) {
+		drewAt = visibleTop;
+		let up = visibleTop - (speed < 0 ? ahead : MORE);
+		let down = visibleBottom + (speed > 0 ? ahead : MORE);
+		if (now && speed < 0) up = Math.max(up, Math.min(visibleTop - LEFT, sight.lineBlockAt(now.from).top - STEP));
+		if (now && speed > 0) down = Math.min(down, Math.max(visibleBottom + LEFT, sight.lineBlockAt(now.to).bottom + STEP));
+		let { from } = sight.lineBlockAtHeight(up);
+		let { to } = sight.lineBlockAtHeight(down);
+		// with what is drawn already, if it is still near: only what comes is made. Not in a page that is still: each line
+		// drawn is one more to look at for each key
+		if (speed !== 0 && now && now.from <= to && now.to >= from) {
 			from = Math.min(from, Math.max(now.from, sight.lineBlockAtHeight(visibleTop - KEPT).from));
 			to = Math.max(to, Math.min(now.to, sight.lineBlockAtHeight(visibleBottom + KEPT).to));
 		}
