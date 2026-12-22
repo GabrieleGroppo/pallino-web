@@ -10,9 +10,9 @@ import type { ProjectRepository } from '$lib/data/projects/ProjectRepository';
 import { spaceStatements } from '$lib/data/spaces/local/SqliteSpaceRepository';
 import { readBackup, writeBackup } from '../Backup';
 import { planImport } from '../ImportBackup';
-import { zipNotes, type ReadPicture } from '../NoteBundle';
+import type { ReadPicture } from '../NoteBundle';
 import { noteExport, noteFileName, parseNoteMarkdown, titleFromFileName, type NoteFormat } from '../NoteFiles';
-import { dataBytes, fileAt, filesOf, openZip, picturesByPath, pictureRefs, withPictures, type ImportFile } from '../NoteImport';
+import type { ImportFile } from '../NoteImport';
 import type { ImportedNotes, ImportSummary, TransferRepository } from '../TransferRepository';
 import { trashedJson } from '$lib/data/trash/Trash';
 import { isoDateTime } from '$lib/logic/time';
@@ -153,10 +153,12 @@ export class SqliteTransferRepository implements TransferRepository {
 			}
 			return null;
 		};
-		return zipNotes(texts, [...pictures.keys()], read);
+		return (await import('../NoteBundle')).zipNotes(texts, [...pictures.keys()], read);
 	}
 
 	async importNotes(files: readonly ImportFile[], space: SpaceId): Promise<ImportedNotes> {
+		// read when notes are imported, not with the app: it unpacks zips
+		const { dataBytes, fileAt, filesOf, openZip, picturesByPath, pictureRefs, withPictures } = await import('../NoteImport');
 		const all: ImportFile[] = [];
 		for (const f of files) {
 			// a zip chosen, not one that happens to be in a folder
@@ -165,7 +167,7 @@ export class SqliteTransferRepository implements TransferRepository {
 		}
 		const { notes, pictures } = filesOf(all);
 		const at = picturesByPath(pictures);
-		const keep = this.keeper();
+		const keep = this.keeper(dataBytes);
 		const done: ImportedNotes = { notes: 0, pictures: 0, missing: 0 };
 		const came = new Set<string>();
 		for (const { path, read } of notes) {
@@ -196,7 +198,7 @@ export class SqliteTransferRepository implements TransferRepository {
 	}
 
 	/** Keeps the picture of a file, or of a "data:" address, once however many notes show it; gives its name in img/. */
-	private keeper(): (picture: ImportFile | string | null) => Promise<string | null> {
+	private keeper(dataBytes: (address: string) => Uint8Array): (picture: ImportFile | string | null) => Promise<string | null> {
 		const kept = new Map<ImportFile | string, string | null>();
 		const keep = async (picture: ImportFile | string): Promise<string | null> => {
 			const [name, bytes] = typeof picture === 'string' ? [picture.replace(/^data:image\/([^;]*).*$/, '.$1'), dataBytes(picture)] : [picture.path, await picture.read()];
