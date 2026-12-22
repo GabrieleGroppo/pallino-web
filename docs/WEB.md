@@ -1118,7 +1118,8 @@ stampano. **Si eseguono tutti prima di ogni release, e nessuno si salta, si disa
 passare una build**: uno che fallisce si corregge, nel codice o nel test se è il test a sbagliare. Una funzione nuova o un
 difetto corretto ha il suo.
 
-- La CI li esegue a ogni push, su Chromium e Firefox (`.github/workflows/ci.yml`, job `web`).
+- La CI li esegue su Chromium e Firefox a ogni push su `main` e `dev` e a ogni pull request (`.github/workflows/ci.yml`,
+  job `web`). Su un ramo di lavoro non parte: lì si eseguono in locale prima di unirlo a `dev`.
 - In locale: `npm run build && npm run test:e2e`; solo Chromium, in parti: `npx playwright test --project chromium --shard 1/3`.
 - Se un giorno la CI diventasse troppo lenta se ne può spostare una parte in locale, ma allora si eseguono a mano prima
   della release, e si scrive qui quali.
