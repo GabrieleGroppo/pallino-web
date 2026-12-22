@@ -119,7 +119,6 @@ test.describe('The handle of a block', () => {
 	test('a callout written in a formula is of the formula', async ({ page }) => {
 		await openNewNote(page, 'x');
 		await setNote(page, 'Start\n\n$$\nx\n> [!NOTE] T\n> y\n$$\n\nEnd');
-		// drawn a moment later: the handle goes, until the mouse moves again
 		await expect(page.locator('.cm-live-embed .katex-display')).toBeVisible();
 		await page.locator('.cm-live-embed').hover();
 		await page.getByRole('button', { name: 'Move text', exact: true }).click();

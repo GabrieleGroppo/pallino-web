@@ -152,6 +152,6 @@ test.describe('Code in a note', () => {
 		await page.keyboard.press('Enter');
 		await page.keyboard.type('select name from notes');
 		await expect(page.locator('.cm-line', { hasText: 'select name' }).locator('span', { hasText: /^select$/ })).not.toHaveCount(0);
-		expect([...new Set(asked)]).toEqual(['localhost:4173']);
+		expect([...new Set(asked)]).toEqual([new URL(page.url()).host]);
 	});
 });

@@ -26,6 +26,7 @@ import { codeInMarkdown } from './codeLook';
 import { blockMenu, deletePicked } from './blockPick';
 import { blockInCallout, fenceAround, indentLines, lineInCode, lineInQuote, quoteAt, quoteMarks, quotesRe } from './indent';
 import { steadyScroll } from './steady';
+import { drawnAhead } from './drawAhead';
 import { textOf } from './docText';
 
 /*
@@ -724,6 +725,7 @@ export function createEditor(
 				// the line being written stays over what floats at the bottom of the note (NotePane, .foot)
 				EditorView.scrollMargins.of(() => ({ bottom: 96 })),
 				steadyScroll,
+				drawnAhead,
 				EditorView.updateListener.of((u) => {
 					if (u.docChanged) leaveEnd();
 				}),

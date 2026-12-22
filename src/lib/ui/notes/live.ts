@@ -6,7 +6,7 @@ import { bulletLineRe, headingLineRe, noteReferences, numberedLineRe } from '$li
 import { calloutLook, calloutTitle } from '$lib/logic/notes/callouts';
 import { drawBlock, parseNote, type DrawnBlock as NoteBlock } from '$lib/logic/notes/preview';
 import { toggleTodoLine } from '$lib/logic/notes/NoteLanguage';
-import { captionPicture, imageLineRe, pictureWidth, resizePicture, unescapeCaption } from '$lib/logic/notes/noteImages';
+import { captionPicture, imageLineRe, pictureName, pictureWidth, resizePicture, unescapeCaption } from '$lib/logic/notes/noteImages';
 import { isLettered, letterLineRe } from '$lib/logic/notes/letteredLists';
 import { indentWidth, itemsOver, nextItem, pictureLevel, pictureStep } from '$lib/logic/notes/pictureIndent';
 import { hasListTools, isDoneLast, isDoneLastLine, isItemLine, noteLists, tickedTodo, type NoteList } from '$lib/logic/notes/noteLists';
@@ -26,7 +26,8 @@ import { hasLanguage } from './codeLanguages';
 import { build as buildInline } from './Inline.svelte';
 import { drawFormula } from './math';
 import { pickedBlock } from './blockPick';
-import { remeasure } from './steady';
+import { remeasure, watchSize } from './steady';
+import { KeptWidget, putAway } from './keptDom';
 import { TableWidget, enterTable, inCells, tables } from './tables';
 import { textOf } from './docText';
 
@@ -336,14 +337,13 @@ function drawnAgain(value: Drawn, tr: Transaction): Drawn | null {
 	return { deco, tables };
 }
 
-const redraw = StateEffect.define<null>();
 /** The table the cursor is put in shown as it is written. */
 const asMarkdown = StateEffect.define<null>();
 
 const drawnField = StateField.define<Drawn>({
 	create: (state) => drawn(state, null, null),
 	update(value, tr) {
-		const focus = tr.reconfigured || tr.effects.some((e) => e.is(focusEffect) || e.is(redraw));
+		const focus = tr.reconfigured || tr.effects.some((e) => e.is(focusEffect));
 		if (!tr.docChanged && !focus && !revealChanged(tr)) return value;
 		// Moving through a locked note and ticking a box leave every fenced block intact.
 		if (!focus && tr.state.readOnly && tr.startState.field(blocksField) === tr.state.field(blocksField)) {
@@ -359,9 +359,8 @@ const drawnField = StateField.define<Drawn>({
 
 // ---- the tasks in the note, as blocks (NoteTaskRefs.kt, LiveEmbeds.kt) ----
 
-/** A task's line, drawn as the task (NoteTaskBlock): mounted when it comes in sight, gone with it. */
-class TaskBlockWidget extends WidgetType {
-	private mounted: Record<string, unknown> | null = null;
+/** A task's line, drawn as the task (NoteTaskBlock). */
+class TaskBlockWidget extends KeptWidget {
 	constructor(
 		readonly id: TaskId,
 		readonly kept: string,
@@ -372,15 +371,11 @@ class TaskBlockWidget extends WidgetType {
 	eq(o: TaskBlockWidget) {
 		return o.id === this.id && o.kept === this.kept && o.actions === this.actions;
 	}
-	toDOM() {
-		const at = document.createElement('div');
-		at.className = 'cm-live-task';
-		this.mounted = mount(NoteTaskBlock, { target: at, props: { id: this.id, kept: this.kept, actions: this.actions } });
-		return at;
-	}
-	destroy() {
-		if (this.mounted) void unmount(this.mounted);
-		this.mounted = null;
+	protected make() {
+		const dom = document.createElement('div');
+		dom.className = 'cm-live-task';
+		const mounted = mount(NoteTaskBlock, { target: dom, props: { id: this.id, kept: this.kept, actions: this.actions } });
+		return { dom, gone: () => void unmount(mounted) };
 	}
 	ignoreEvent() {
 		return true;
@@ -404,7 +399,6 @@ function taskBlocks(state: EditorState): DecorationSet {
 const taskField = StateField.define<DecorationSet>({
 	create: taskBlocks,
 	update(value, tr) {
-		if (tr.effects.some((e) => e.is(redraw))) return taskBlocks(tr.state);
 		if (!tr.docChanged) return value;
 		const same = tr.startState.field(blocksField) === tr.state.field(blocksField)
 			&& lineChanges(tr)?.every(({ before, after }) => !before.includes(TASK_REF_OPEN) && !after.includes(TASK_REF_OPEN));
@@ -633,39 +627,36 @@ function svgIcon(name: string, size: number): SVGSVGElement {
 /** The mark of a callout's line. A tab just after it is the line's own: code is that far in. */
 const quoteMarkRe = /^ {0,3}> ?/u;
 
-/** Lines of a callout drawn as the blocks they are (MarkdownBlock), in [at]; the editor told as their size changes. */
-class CalloutBody {
-	private readonly blocks: Record<string, unknown>[] = [];
-	private readonly resized: ResizeObserver;
-	constructor(view: EditorView, at: HTMLElement, lines: string, refs: References, ontodo?: (line: number) => void) {
-		const pictures = view.state.facet(liveHandlers)?.pictures;
-		const context = pictures ? picturesContext(pictures) : undefined;
-		const written = lines.split('\n');
-		for (const b of parseNote(lines).blocks) {
-			const row = document.createElement('div');
-			// the empty lines above it, as tall as they are while the callout is written
-			let blank = 0;
-			while (b.line - blank > 0 && written[b.line - blank - 1].trim() === '') blank++;
-			if (blank > 0) row.style.paddingTop = `${blank * 1.55}em`;
-			at.append(row);
-			const block: NoteBlock = drawBlock(b, refs);
-			this.blocks.push(mount(MarkdownBlock, { target: row, props: { block, folded: false, onfold: () => {}, ontodo }, context }));
-		}
-		// whole at once: its last touches (the look of a table, a formula) a moment later changed its height while the page
-		// scrolled, and what was being read moved
-		flushSync();
-		this.resized = new ResizeObserver(() => remeasure(view));
-		this.resized.observe(at);
-	}
-	destroy() {
-		this.resized.disconnect();
-		for (const b of this.blocks) void unmount(b);
-	}
+/**
+ * Lines of a callout drawn as the blocks they are (MarkdownBlock), in [at]; the editor told as their size changes.
+ * Returns what lets go of them.
+ */
+function calloutBody(view: EditorView, at: HTMLElement, lines: string, refs: References, ontodo?: (line: number) => void): () => void {
+	const pictures = view.state.facet(liveHandlers)?.pictures;
+	const context = pictures ? picturesContext(pictures) : undefined;
+	const written = lines.split('\n');
+	const blocks = parseNote(lines).blocks.map((b) => {
+		const row = document.createElement('div');
+		// the empty lines above it, as tall as they are while the callout is written
+		let blank = 0;
+		while (b.line - blank > 0 && written[b.line - blank - 1].trim() === '') blank++;
+		if (blank > 0) row.style.paddingTop = `${blank * 1.55}em`;
+		at.append(row);
+		const block: NoteBlock = drawBlock(b, refs);
+		return mount(MarkdownBlock, { target: row, props: { block, folded: false, onfold: () => {}, ontodo }, context });
+	});
+	// whole at once: its last touches (the look of a table, a formula) a moment later changed its height while the page
+	// scrolled, and what was being read moved
+	flushSync();
+	const unwatch = watchSize(view, at);
+	return () => {
+		unwatch();
+		for (const b of blocks) void unmount(b);
+	};
 }
 
 /** A formula, a diagram, a table or a picture in a callout, drawn whole while the callout isn't the one being written. */
-class CalloutPart extends WidgetType {
-	private body: CalloutBody | null = null;
+class CalloutPart extends KeptWidget {
 	constructor(
 		readonly lines: string,
 		readonly tone: string,
@@ -680,10 +671,10 @@ class CalloutPart extends WidgetType {
 	get estimatedHeight() {
 		return this.lines.includes('](img/') ? 320 : this.lines.split('\n').length * 30 + 10;
 	}
-	toDOM(view: EditorView) {
+	protected make(view: EditorView) {
 		const at = document.createElement('div');
 		at.className = `cm-live-callout cm-live-callout-part tone-${this.tone}${this.last ? ' cm-live-callout-last' : ''}`;
-		this.body = new CalloutBody(view, at, this.lines, this.refs);
+		const gone = calloutBody(view, at, this.lines, this.refs);
 		at.addEventListener('mousedown', (e) => {
 			if (e.button !== 0) return;
 			e.preventDefault();
@@ -691,11 +682,7 @@ class CalloutPart extends WidgetType {
 			view.dispatch({ selection: { anchor: line.to }, userEvent: 'select.pointer' });
 			view.focus();
 		});
-		return at;
-	}
-	destroy() {
-		this.body?.destroy();
-		this.body = null;
+		return { dom: at, gone };
 	}
 	ignoreEvent() {
 		return true;
@@ -706,7 +693,7 @@ class CalloutPart extends WidgetType {
  * A callout drawn whole, as the preview draws it (MarkdownBlock): its box in its kind's colours, its head (a button
  * that opens and closes it when it folds) and its lines. Only used when locked.
  */
-class CalloutWidget extends WidgetType {
+class CalloutWidget extends KeptWidget {
 	constructor(
 		readonly kind: string,
 		readonly title: string,
@@ -717,19 +704,15 @@ class CalloutWidget extends WidgetType {
 	) {
 		super();
 	}
-	private body: CalloutBody | null = null;
-	destroy() {
-		this.body?.destroy();
-		this.body = null;
-	}
 	eq(o: CalloutWidget) {
 		return o.kind === this.kind && o.title === this.title && o.fold === this.fold && o.lines === this.lines && o.folded === this.folded && o.refs === this.refs;
 	}
 	get estimatedHeight() {
 		return 54 + (this.folded || this.lines === '' ? 0 : this.lines.split('\n').length * 28);
 	}
-	toDOM(view: EditorView) {
+	protected make(view: EditorView) {
 		const look = calloutLook(this.kind);
+		let gone: (() => void) | undefined;
 		const wrap = document.createElement('div');
 		wrap.className = 'cm-live-callout-wrap';
 		const box = document.createElement('div');
@@ -765,7 +748,7 @@ class CalloutWidget extends WidgetType {
 			const text = document.createElement('div');
 			text.className = 'cm-live-callout-text';
 			// its blocks as the note's own: lists, to-dos to tick, headings, code, tables, formulas
-			this.body = new CalloutBody(view, text, this.lines, this.refs, (line) => {
+			gone = calloutBody(view, text, this.lines, this.refs, (line) => {
 				const at = view.state.doc.line(lineOfBox() + line + 2);
 				const words = calloutLine(at.text);
 				view.dispatch({ changes: { from: at.to - words.length, to: at.to, insert: toggleTodoLine(words, 0) }, userEvent: 'input' });
@@ -773,7 +756,7 @@ class CalloutWidget extends WidgetType {
 			box.append(text);
 		}
 		wrap.append(box);
-		return wrap;
+		return { dom: wrap, gone };
 	}
 	ignoreEvent() {
 		return true;
@@ -899,7 +882,7 @@ function calloutDecorations(state: EditorState): DecorationSet {
 const calloutDecoField = StateField.define<DecorationSet>({
 	create: calloutDecorations,
 	update(value, tr) {
-		const again = tr.reconfigured || tr.effects.some((e) => e.is(foldEffect) || e.is(redraw))
+		const again = tr.reconfigured || tr.effects.some((e) => e.is(foldEffect))
 			|| activeCallout(tr.startState) !== activeCallout(tr.state);
 		if (!again) {
 			if (!tr.docChanged) return value;
@@ -1011,9 +994,11 @@ const pasteInCallout = EditorView.clipboardInputFilter.of((text, state) => {
 
 // A DOM node can outlive several equal decorations, including while its width is being changed.
 const mountedPictures = new WeakMap<HTMLElement, { setWidth(value: number): void; setCaption(value: string): void }>();
-const pictureSizes = new WeakMap<HTMLElement, ResizeObserver>();
 
-class PictureWidget extends WidgetType {
+/** How wide the text was as the last picture was drawn, in px. */
+let pictureColumn = 720;
+
+class PictureWidget extends KeptWidget {
 	constructor(
 		readonly path: string,
 		readonly caption: string,
@@ -1042,19 +1027,23 @@ class PictureWidget extends WidgetType {
 		remeasure(view);
 		return true;
 	}
+	/** What it will be tall, so that the page is as long as it is before the picture is in sight. */
 	get estimatedHeight() {
-		return 360;
+		const { width, height } = this.pictures.known(pictureName(this.path)).size ?? { width: 4, height: 3 };
+		const drawn = Math.min((((pictureColumn * this.width) / 100) * height) / width, 0.8 * window.innerHeight);
+		return drawn + (this.caption.trim() ? 40 : 14);
 	}
 	/** As far in as the words of the item it is under. Padding, never a margin (see the top). */
 	private indent(at: HTMLElement) {
 		at.style.paddingLeft = this.level > 0 ? `${this.level * LIST_STEP}em` : '';
 	}
-	toDOM(view: EditorView) {
+	protected make(view: EditorView) {
 		const at = document.createElement('div');
 		at.className = 'cm-live-picture';
 		at.contentEditable = 'false';
 		at.classList.toggle('selected', this.selected);
 		this.indent(at);
+		pictureColumn = view.contentDOM.clientWidth || pictureColumn;
 		const resize = (width: number) => {
 			if (!at.isConnected || !writable(view.state)) return;
 			const line = view.state.doc.lineAt(view.posAtDOM(at));
@@ -1086,19 +1075,17 @@ class PictureWidget extends WidgetType {
 			view.focus();
 			if (under) pictureKey(view, 'Enter');
 		};
-		mountedPictures.set(at, mount(NotePicture, {
+		const mounted = mount(NotePicture, {
 			target: at,
 			props: {
 				path: this.path, caption: this.caption, width: this.width,
 				...(this.editable ? { resize, recaption, leaveCaption } : {})
 			},
 			context: picturesContext(this.pictures)
-		}));
+		});
+		mountedPictures.set(at, mounted);
 		// its height comes with the picture, and changes with its caption
-		at.addEventListener('load', () => remeasure(view), true);
-		const resized = new ResizeObserver(() => remeasure(view));
-		resized.observe(at);
-		pictureSizes.set(at, resized);
+		const unwatch = watchSize(view, at);
 		at.addEventListener('mousedown', (e) => {
 			if (e.button !== 0 || !writable(view.state)) return;
 			// the caption is a field of its own
@@ -1115,14 +1102,13 @@ class PictureWidget extends WidgetType {
 			view.dispatch({ selection: { anchor, head: anchor > line.to ? line.from : line.to }, userEvent: 'select.pointer' });
 			view.focus();
 		});
-		return at;
-	}
-	destroy(dom: HTMLElement) {
-		const mounted = mountedPictures.get(dom);
-		if (mounted) void unmount(mounted);
-		mountedPictures.delete(dom);
-		pictureSizes.get(dom)?.disconnect();
-		pictureSizes.delete(dom);
+		return {
+			dom: at,
+			gone: () => {
+				unwatch();
+				void unmount(mounted);
+			}
+		};
 	}
 	ignoreEvent() {
 		return true;
@@ -1182,7 +1168,7 @@ const picturesField = StateField.define<Pictures>({
 		return { lines, deco: pictureDecorations(state, lines) };
 	},
 	update(value, tr) {
-		if (!tr.docChanged && !tr.reconfigured && !tr.selection && !tr.effects.some((e) => e.is(redraw))) return value;
+		if (!tr.docChanged && !tr.reconfigured && !tr.selection) return value;
 		// one under an item moves with the items above it
 		const again = tr.reconfigured || (tr.docChanged && (picturesChanged(tr) || value.lines.some((p) => p.indented)));
 		const lines = again ? pictureLines(tr.state) : value.lines;
@@ -1432,7 +1418,7 @@ const codeWords = Decoration.mark({ class: 'cm-live-code-words' });
 const codeCopy = Decoration.widget({ widget: new CodeCopy(), side: -1 });
 
 /** A diagram or a formula of its own lines drawn whole. */
-class EmbedWidget extends WidgetType {
+class EmbedWidget extends KeptWidget {
 	constructor(
 		readonly kind: Embed['kind'],
 		readonly source: string,
@@ -1452,7 +1438,7 @@ class EmbedWidget extends WidgetType {
 		return lines * 22 + 36;
 	}
 
-	toDOM(view: EditorView): HTMLElement {
+	protected make(view: EditorView) {
 		const box = document.createElement('div');
 		box.className = `cm-live-embed cm-live-${this.kind}`;
 		box.setAttribute('role', 'button');
@@ -1463,21 +1449,20 @@ class EmbedWidget extends WidgetType {
 			e.preventDefault();
 			clickInto(view, box);
 		});
-		if (this.kind === 'math') {
-			const shown = document.createElement('pre');
-			shown.textContent = this.source;
-			box.append(shown);
-			drawFormula(this.source.trim(), true, (f) => {
-				shown.replaceWith(f);
-				remeasure(view);
-			});
-		} else this.diagram(box, view);
-		return box;
+		if (this.kind !== 'math') return { dom: box, gone: this.diagram(box, view) };
+		const shown = document.createElement('pre');
+		shown.textContent = this.source;
+		box.append(shown);
+		drawFormula(this.source.trim(), true, (f) => {
+			shown.replaceWith(f);
+			remeasure(view);
+		});
+		return { dom: box };
 	}
 
 	/** The preview's own (NoteDiagram): drawn in the page's colours, its code and what went wrong when it can't be, a
 	 * click opening it on the whole screen while locked; written in, a click goes into its code (clickInto). */
-	private diagram(box: HTMLElement, view: EditorView) {
+	private diagram(box: HTMLElement, view: EditorView): () => void {
 		const source = this.source;
 		const children = createRawSnippet(() => ({
 			render: () => '<pre class="code"><code></code></pre>',
@@ -1486,10 +1471,8 @@ class EmbedWidget extends WidgetType {
 				node.querySelector('code')!.textContent = source;
 			}
 		}));
-		this.mounted = mount(NoteDiagram, { target: box, props: { source, children } });
-		box.addEventListener('load', () => remeasure(view), true);
-		this.resized = new ResizeObserver(() => remeasure(view));
-		this.resized.observe(box);
+		const mounted = mount(NoteDiagram, { target: box, props: { source, children } });
+		const unwatch = watchSize(view, box);
 		// written in, the click is the editor's (into the code), not the picture's
 		box.addEventListener(
 			'click',
@@ -1500,15 +1483,10 @@ class EmbedWidget extends WidgetType {
 			},
 			true
 		);
-	}
-
-	private mounted: Record<string, unknown> | null = null;
-	private resized: ResizeObserver | null = null;
-	destroy() {
-		this.resized?.disconnect();
-		this.resized = null;
-		if (this.mounted) void unmount(this.mounted);
-		this.mounted = null;
+		return () => {
+			unwatch();
+			void unmount(mounted);
+		};
 	}
 
 	ignoreEvent() {
@@ -1884,7 +1862,7 @@ class LiveLines {
 	}
 
 	update(u: ViewUpdate) {
-		if (u.docChanged || u.viewportChanged || (u.selectionSet && drawnAlone(u.view).length > 0) || u.transactions.some((t) => revealChanged(t) || t.effects.some((e) => e.is(focusEffect) || e.is(redraw) || e.is(foldEffect) || e.is(languageCame)))) {
+		if (u.docChanged || u.viewportChanged || (u.selectionSet && drawnAlone(u.view).length > 0) || u.transactions.some((t) => revealChanged(t) || t.effects.some((e) => e.is(focusEffect) || e.is(foldEffect) || e.is(languageCame)))) {
 			this.decorations = this.build(u.view);
 		}
 	}
@@ -2124,11 +2102,6 @@ export function editableList(view: EditorView): NoteList | undefined {
 	if (!writable(view.state) || !view.state.facet(liveHandlers)?.list) return;
 	const line = view.state.doc.lineAt(view.state.selection.main.from).number - 1;
 	return view.plugin(listPlugin)?.lists.find((list) => hasListTools(list) && list.items.some((item) => item.line === line));
-}
-
-/** Draws the parts again: their look changed (the theme, the colour). */
-export function redrawLive(view: EditorView) {
-	view.dispatch({ effects: redraw.of(null) });
 }
 
 const theme = EditorView.baseTheme({
@@ -2380,6 +2353,7 @@ const theme = EditorView.baseTheme({
 export function live(handlers: LiveHandlers, menuOpen?: () => boolean): Extension {
 	return [
 		liveHandlers.of(handlers),
+		putAway,
 		focusField,
 		// The text menu temporarily takes keyboard focus. Keep its selection and Markdown in place.
 		EditorView.focusChangeEffect.of((_state, focusing) => focusEffect.of(focusing || !!menuOpen?.())),

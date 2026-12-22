@@ -73,7 +73,9 @@ class MoveHandle {
 		if (update.docChanged || update.state.readOnly || update.transactions.some((t) => t.reconfigured)) {
 			if (this.pointer != null) this.cancel();
 			else this.hide();
-		} else if (update.selectionSet || update.geometryChanged) this.hide();
+		} else if (update.selectionSet) this.hide();
+		// a formula drawn, a picture come: the block is the same, somewhere else
+		else if (update.geometryChanged && this.source && this.pointer == null) this.place();
 	}
 
 	destroy() {
@@ -118,11 +120,15 @@ class MoveHandle {
 		}
 		if (this.source?.first === first && this.source.last === last) return;
 		this.source = { first, last };
-		const head = this.view.lineBlockAt(parts[first].from);
-		const top = head.top + Math.min(12, Math.max(0, (head.height - 26) / 2));
-		this.handle.style.top = top + 'px';
+		this.place();
 		this.handle.hidden = false;
 	};
+
+	/** The handle beside the first line of its block. */
+	private place() {
+		const head = this.view.lineBlockAt(this.parts![this.source!.first].from);
+		this.handle.style.top = head.top + Math.min(12, Math.max(0, (head.height - 26) / 2)) + 'px';
+	}
 
 	private start = (e: PointerEvent) => {
 		if (e.button !== 0 || this.pointer != null || !this.parts || !this.source) return;

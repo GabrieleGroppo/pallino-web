@@ -19,3 +19,19 @@ export function remeasure(view: EditorView) {
 	scrolled(view);
 	view.requestMeasure();
 }
+
+/**
+ * Tells the editor when [dom], drawn in its text, changes size: a picture that comes, a caption written. Out of the page,
+ * and back in it as tall as it was, it hasn't. Returns what stops it.
+ */
+export function watchSize(view: EditorView, dom: HTMLElement): () => void {
+	let known = -1;
+	const watch = new ResizeObserver(() => {
+		if (!dom.isConnected) return;
+		const { height } = dom.getBoundingClientRect();
+		if (Math.abs(height - known) > 0.1) remeasure(view);
+		known = height;
+	});
+	watch.observe(dom);
+	return () => watch.disconnect();
+}

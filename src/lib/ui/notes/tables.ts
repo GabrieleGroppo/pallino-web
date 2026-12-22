@@ -1,6 +1,6 @@
 import { invertedEffects, isolateHistory, redo, undo } from '@codemirror/commands';
 import { EditorSelection, Facet, StateEffect, type EditorState, type Extension, type TransactionSpec } from '@codemirror/state';
-import { EditorView, ViewPlugin, WidgetType, runScopeHandlers, type DecorationSet, type ViewUpdate } from '@codemirror/view';
+import { EditorView, ViewPlugin, runScopeHandlers, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { tableOf } from '$lib/logic/notes/liveMarkdown';
 import { tableRow, type ColumnAlign } from '$lib/logic/notes/markdownBlocks';
 import { inlineSegments } from '$lib/logic/notes/markdownInline';
@@ -10,6 +10,7 @@ import type { ContextMenuState, MenuEntry } from '$lib/ui/components/ContextMenu
 import { wrapMarks } from '$lib/ui/components/wrapMarks';
 import { PHONE_QUERY } from '$lib/ui/phone.svelte';
 import { build as buildInline } from './Inline.svelte';
+import { KeptWidget } from './keptDom';
 
 /*
  * A table in Live, written in its cells: a click, the arrows or Tab put the cursor in one, that shows its words as they
@@ -408,7 +409,7 @@ function draw(cell: HTMLElement, words: string) {
 const boxes = new WeakMap<HTMLElement, TableBox>();
 
 /** A table drawn whole. Its elements stay as its text changes, or the cell being written would lose the cursor. */
-export class TableWidget extends WidgetType {
+export class TableWidget extends KeptWidget {
 	constructor(readonly source: string) {
 		super();
 	}
@@ -418,13 +419,13 @@ export class TableWidget extends WidgetType {
 	get estimatedHeight() {
 		return (this.source.split('\n').length - 1) * 36 + 26;
 	}
-	toDOM(view: EditorView) {
-		const box = document.createElement('div');
-		box.className = 'cm-live-embed cm-live-table';
-		box.setAttribute('role', 'group');
-		box.setAttribute('aria-label', 'Table');
-		boxes.set(box, new TableBox(view, box, this.source));
-		return box;
+	protected make(view: EditorView) {
+		const dom = document.createElement('div');
+		dom.className = 'cm-live-embed cm-live-table';
+		dom.setAttribute('role', 'group');
+		dom.setAttribute('aria-label', 'Table');
+		boxes.set(dom, new TableBox(view, dom, this.source));
+		return { dom };
 	}
 	updateDOM(dom: HTMLElement) {
 		const box = boxes.get(dom);
@@ -434,6 +435,11 @@ export class TableWidget extends WidgetType {
 	destroy(dom: HTMLElement) {
 		const box = boxes.get(dom);
 		box?.view.plugin(cells)?.gone(box);
+		super.destroy(dom);
+	}
+	/** Not with the field of the cell being written still in it. */
+	protected keeps(dom: HTMLElement) {
+		return !dom.querySelector('textarea');
 	}
 	ignoreEvent() {
 		return true;

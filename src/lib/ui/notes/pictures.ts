@@ -12,11 +12,19 @@ import { imageHash, pictureType } from '$lib/logic/notes/noteImages';
 
 export type PictureState = { kind: 'here'; url: string } | { kind: 'waiting' } | { kind: 'none' };
 
+/** In pixels. */
+export interface PictureSize {
+	width: number;
+	height: number;
+}
+
 export interface NotePictures {
 	/** Picture [file] ("<sha256>.webp") of the note. */
 	load(file: string): Promise<PictureState>;
-	/** Its size in pixels, when the account or this browser said it. */
-	size(file: string): Promise<{ width: number; height: number } | null>;
+	/** What this page knows of it already: it is drawn in its place from the start, and nothing moves as it comes. */
+	known(file: string): { shown: PictureState; size: PictureSize | null };
+	/** Learns the sizes of [files], when the account or this browser said them. */
+	ready(files: string[]): Promise<void>;
 }
 
 const KEY = Symbol('pallino-note-pictures');
@@ -25,14 +33,12 @@ const KEY = Symbol('pallino-note-pictures');
 export function providePictures(app: AppContainer, space: () => string | null): NotePictures {
 	return setContext<NotePictures>(KEY, {
 		load: (file) => loadPicture(app, space(), file),
-		async size(file) {
-			const hash = imageHash(file);
-			const { rows } = await app.db.query(
-				'SELECT width, height FROM attachments WHERE hash = ? AND width > 0 UNION ALL SELECT width, height FROM blob_sync WHERE hash = ? AND width > 0 LIMIT 1',
-				[hash, hash]
-			);
-			return rows.length > 0 ? { width: Number(rows[0][0]), height: Number(rows[0][1]) } : null;
-		}
+		known(file) {
+			const url = urls.get(file);
+			return { shown: url ? { kind: 'here', url } : { kind: 'waiting' }, size: sizes.get(imageHash(file)) ?? null };
+		},
+		// only a help: without them a picture takes its room as it comes
+		ready: (files) => learnSizes(app, files).catch(() => {})
 	});
 }
 
@@ -43,6 +49,23 @@ export function notePictures(): NotePictures | null {
 /** What a picture drawn out of the page's components needs (one in the note's editor, live.ts): [pictures], as context. */
 export function picturesContext(pictures: NotePictures): Map<symbol, NotePictures> {
 	return new Map([[KEY, pictures]]);
+}
+
+/** The sizes known, by hash: a file's name is its bytes, and its size never changes. */
+const sizes = new Map<string, PictureSize>();
+
+async function learnSizes(app: AppContainer, files: string[]): Promise<void> {
+	const unknown = [...new Set(files.map(imageHash))].filter((h) => !sizes.has(h));
+	// what a query takes, and what a note shows at most in one go: the others are asked as they are drawn
+	const asked = unknown.slice(0, 400);
+	if (asked.length === 0) return;
+	const marks = asked.map(() => '?').join(', ');
+	const { rows } = await app.db.query(
+		`SELECT hash, width, height FROM attachments WHERE hash IN (${marks}) AND width > 0 AND height > 0
+		 UNION ALL SELECT hash, width, height FROM blob_sync WHERE hash IN (${marks}) AND width > 0 AND height > 0`,
+		[...asked, ...asked]
+	);
+	for (const [hash, width, height] of rows) sizes.set(String(hash), { width: Number(width), height: Number(height) });
 }
 
 /** Object URLs of the pictures shown in this page, and the loads on their way: one each, for the page's life. */

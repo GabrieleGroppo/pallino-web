@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import type { Mark } from '$lib/logic/notes/format';
+	import { imageFiles } from '$lib/logic/notes/noteImages';
 	import ContextMenu, { type ContextMenuState, type MenuEntry } from '$lib/ui/components/ContextMenu.svelte';
 	import type { CursorListener, EditorPlace, FormatCommand, FormatState, NoteEditorHandle } from './codemirror';
 	import { textStyles } from './formatChoices';
@@ -84,7 +85,8 @@
 	let lastSent = text;
 
 	onMount(async () => {
-		const { createEditor } = await import('./codemirror');
+		// its pictures have their room from the start, as wide and tall as they are
+		const [{ createEditor }] = await Promise.all([import('./codemirror'), live?.pictures?.ready(imageFiles(text))]);
 		if (!host) return;
 		// the text as it is now: it can have changed while the editor was loading
 		lastSent = text;

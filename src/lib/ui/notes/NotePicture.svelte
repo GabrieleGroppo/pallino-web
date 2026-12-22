@@ -125,21 +125,22 @@
 
 	const pictures = notePictures();
 	const file = $derived(pictureName(path));
-	let shown = $state<PictureState>({ kind: 'waiting' });
-	let ratio = $state(4 / 3);
+	// svelte-ignore state_referenced_locally (as it is first drawn: another picture comes through the effect)
+	const known = pictures?.known(file);
+	let shown = $state<PictureState>(known?.shown ?? { kind: pictures ? 'waiting' : 'none' });
+	/** Its size, or the shape of its room until it is known. */
+	let size = $state(known?.size ?? { width: 4, height: 3 });
 	let retry: ReturnType<typeof setTimeout> | null = null;
 	let gone = false;
 
 	async function load(f: string) {
-		if (!pictures) {
-			shown = { kind: 'none' };
-			return;
-		}
-		const size = await pictures.size(f);
-		if (size && !gone) ratio = Math.min(4, Math.max(0.3, size.width / size.height));
+		if (!pictures) return;
+		await pictures.ready([f]);
+		if (gone || f !== file) return;
+		size = pictures.known(f).size ?? size;
 		const s = await pictures.load(f);
 		if (gone || f !== file) return;
-		shown = s;
+		if (s.kind !== shown.kind || (s.kind === 'here' && shown.kind === 'here' && s.url !== shown.url)) shown = s;
 		if (s.kind === 'waiting') retry = setTimeout(() => void load(f), 30_000);
 	}
 
@@ -159,7 +160,7 @@
 	<div class="frame" bind:this={frame}>
 		<div class="media" class:dragging={!!drag} style:width={percent + '%'}>
 			{#if shown.kind === 'here'}
-				<img src={shown.url} alt={label} draggable="false" />
+				<img src={shown.url} alt={label} width={size.width} height={size.height} draggable="false" />
 				{#if resize}
 					<div
 						class="grip" role="slider" tabindex="0"
@@ -177,7 +178,7 @@
 					<button type="button" class="add" onclick={writeCaption}>Add a caption</button>
 				{/if}
 			{:else}
-				<div class="room" style:aspect-ratio={ratio} role="img" aria-label={shown.kind === 'waiting' ? `${label}, on its way` : `${label}, not on this computer`}>
+				<div class="room" style:aspect-ratio="{size.width} / {size.height}" role="img" aria-label={shown.kind === 'waiting' ? `${label}, on its way` : `${label}, not on this computer`}>
 					<Icon name="fill" size={28} />
 					<span>{shown.kind === 'waiting' ? 'On its way from Pallino Cloud' : 'Not on this computer'}</span>
 				</div>
@@ -272,7 +273,7 @@
 		overflow-wrap: anywhere;
 		text-align: center;
 		width: 100%;
-		max-height: 60vh;
+		max-height: 80vh;
 		border-radius: 12px;
 		background: rgba(127, 127, 127, 0.12);
 		display: flex;
