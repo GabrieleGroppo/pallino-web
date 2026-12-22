@@ -25,6 +25,22 @@ describe('Tidy Markdown', () => {
 		expect(tidiedNote(answer('a\n\n'), 'a')).toBe('a');
 	});
 
+	it('takes code laid out another way: its spaces, its fence, its language said', () => {
+		for (const [from, to] of [
+			['```py\nif a:\nb = 1\n```', '```py\nif a:\n    b = 1\n```'],
+			['1. Run\n```sh\n  ls -l\n  cd ..\n```\n2. Done', '1. Run\n   ```sh\n   ls -l\n   cd ..\n   ```\n2. Done'],
+			['```\nint a=1;\n\n\nint b;\n```', '```java\nint a = 1;\n\nint b;\n```'],
+			['~~~js\na - b\n~~~', '```js\na - b\n```'],
+			// lines of code that had no fence
+			['Run:\n\n    ls -l | wc\n\nand go on', 'Run:\n\n```sh\nls -l | wc\n```\n\nand go on'],
+			['Run:\nls -l\n```\na - b\n```', 'Run:\n```\nls -l\n```\n```\na - b\n```']
+		]) expect(sameNote(from, to), `${from} → ${to}`).toBe(true);
+	});
+
+	it('takes the same signs written another way', () => {
+		expect(sameNote('l’area “A” … 1–2\u00a0m, perché', "l'area \"A\" ... 1-2 m, perche\u0301")).toBe(true);
+	});
+
 	it('refuses other words, formulas, code, links and order', () => {
 		for (const [from, to] of [
 			['teh cat', 'the cat'],
@@ -35,7 +51,11 @@ describe('Tidy Markdown', () => {
 			['$a < b$', '$a > b$'],
 			['$a - b$', '$a b$'],
 			['$x_1$', '$x1$'],
-			['```py\nif a:\n  b\n```', '```py\nif a:\nb\n```'],
+			['```py\na - b\n```', '```py\na + b\n```'],
+			['```py\na - b\n```', '```py\na b\n```'],
+			['```py\na - b\n```', 'a - b'],
+			['```py\na\n```', '```js\na\n```'],
+			['```\na\n```\nw\n```\nb\n```', '```\nb\n```\nw\n```\na\n```'],
 			['[a](https://x.y/z)', '[a](https://x.y/w)'],
 			['![](img/ab.webp)\nw', 'w'],
 			['a (b)?', 'a b']

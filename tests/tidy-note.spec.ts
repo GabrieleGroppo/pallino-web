@@ -4,8 +4,8 @@ import { markdownMode, start } from './helpers';
 /* Tidy Markdown, in a note's menu: Gemini is never called, its answers are made here. */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const MESSY = ['Steps', '  - **(a)** $P < Q$', '     goes on', '    - **(b)** $P > Q$'];
-const TIDY = ['Steps', '', '- **(a)** $P < Q$ goes on', '- **(b)** $P > Q$'];
+const MESSY = ['Steps', '  - **(a)** $P < Q$', '     goes on', '    - **(b)** $P > Q$', '```py', 'if a:', 'b()', '```'];
+const TIDY = ['Steps', '', '- **(a)** $P < Q$ goes on', '- **(b)** $P > Q$', '', '```py', 'if a:', '    b()', '```'];
 
 async function open(page: Page, answer: () => string) {
 	const asked: string[] = [];

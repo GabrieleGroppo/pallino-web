@@ -23,7 +23,7 @@ function message(reason: TidyProblem): string {
 		case 'inputTooLong':
 			return `Too long to tidy: AI takes notes of up to ${MAX_NOTE_BYTES / 1000} KB.`;
 		case 'invalidResponse':
-			return 'The AI changed more than the layout, or didn’t finish. The note stays as it was.';
+			return 'The AI changed some of the words, or didn’t finish. The note stays as it was.';
 		case 'failed':
 			return "Couldn't tidy the note. It stays as it was.";
 	}

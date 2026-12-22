@@ -2,8 +2,9 @@ import { fencesIn } from './markdownBlocks';
 
 /*
  * Tidy Markdown: what the AI is asked for a note's text, and what of its answer is taken. It may only change how the
- * text is laid out (its marks, spaces and empty lines): an answer whose words, formulas or code aren't the note's is
- * refused, whatever the model says it did.
+ * text is laid out (its marks, spaces and empty lines, those of code too): an answer whose words, formulas or code aren't
+ * the note's is refused, whatever the model says it did. What is only laid out in a way one doesn't like isn't: Ctrl Z
+ * takes it back.
  */
 
 /** The longest note asked about, in UTF-8 bytes: its answer is as long, and has to come whole. */
@@ -26,39 +27,66 @@ Change only the layout:
 Pallino's marks: *italic*, _underlined_, **bold**, ~~struck~~, ==highlighted==, \`code\`, $formula$, > quote, > [!NOTE] callout. No HTML.
 
 Never add, remove, translate, correct or reorder words, numbers, punctuation, links, pictures or tags, not even a typo.
-Keep every formula's LaTeX and everything in code blocks exactly as it is. If nothing needs changing, give the note as it is.`;
+Keep every formula's LaTeX exactly as it is. In a code block only its indentation, its spaces and its empty lines may be put in order, as its language wants them; a fence with no language may get its name. If nothing needs changing, give the note as it is.`;
 
 /** A line's bullet, number or box is layout; so are the marks and the spaces. */
 const startRe = /^[\s>]*(?:[•◦▪‣·*+-]\s*|\d{1,9}[.)]\s+)?/u;
 const formulaRe = /\$\$[^$]+\$\$|\$[^$\n]+\$/gu;
 
-/** What [text] says, without its layout: two texts with the same are the same note laid out in two ways. */
-function said(text: string): string {
-	const lines = text.split('\n');
-	const code: string[] = [];
-	const rest: string[] = [];
-	let at = 0;
-	for (const f of fencesIn(lines)) {
-		if (f.math) continue;
-		rest.push(...lines.slice(at, f.open));
-		// code is itself, its spaces too
-		code.push(f.info + '\n' + lines.slice(f.open + 1, f.close).join('\n'));
-		at = f.close + 1;
-	}
-	rest.push(...lines.slice(at));
-	const words = rest.map((l) => l.replace(startRe, '')).join('\n');
-	let out = '';
-	let from = 0;
-	const plain = (s: string) => s.replace(/[\s*_#>~=|$\\`-]+/gu, '').replaceAll('[X]', '[x]');
-	for (const m of words.matchAll(formulaRe)) {
-		out += plain(words.slice(from, m.index)) + '\u0001' + m[0].replace(/[\s$]+/gu, '') + '\u0001';
-		from = m.index + m[0].length;
-	}
-	return out + plain(words.slice(from)) + '\u0002' + code.join('\u0002');
+/** Typed by hand or by a program, the same sign: “ and ", … and three dots, a space that doesn't break. */
+const signs = (s: string): string =>
+	s.normalize('NFC').replace(/[“”„‟]/gu, '"').replace(/[‘’‚‛]/gu, "'").replace(/…/gu, '...').replace(/[‐-―]/gu, '-').replace(/[\u00AD\u200B\uFEFF]/gu, '');
+
+const plain = (s: string): string => signs(s).replace(/[\s*_#>~=|$\\`-]+/gu, '').replaceAll('[X]', '[x]');
+
+interface Said {
+	/** All it says in order, its code too, without its layout. */
+	words: string;
+	/** Its blocks of code, without their spaces: in them every other sign counts. */
+	code: { language: string; text: string }[];
 }
 
-/** Whether [after] is [before] laid out another way: the same words, formulas and code, in the same order. */
-export const sameNote = (before: string, after: string): boolean => said(before) === said(after);
+function said(text: string): Said {
+	const lines = text.split('\n');
+	const unmarked = (from: number, to: number) => lines.slice(from, to).map((l) => l.replace(startRe, '')).join('\n');
+	const code: Said['code'] = [];
+	let words = '';
+	let at = 0;
+	const prose = (to: number) => {
+		const s = unmarked(at, to);
+		let from = 0;
+		for (const m of s.matchAll(formulaRe)) {
+			words += plain(s.slice(from, m.index)) + '\u0001' + m[0].replace(/[\s$]+/gu, '') + '\u0001';
+			from = m.index + m[0].length;
+		}
+		words += plain(s.slice(from));
+	};
+	for (const f of fencesIn(lines)) {
+		if (f.math) continue;
+		prose(f.open);
+		words += plain(unmarked(f.open + 1, f.close));
+		code.push({ language: f.info.trim().toLowerCase(), text: lines.slice(f.open + 1, f.close).join('').replace(/\s+/gu, '') });
+		at = f.close + 1;
+	}
+	prose(lines.length);
+	return { words, code };
+}
+
+/**
+ * Whether [after] is [before] laid out another way: the same words, formulas and code, in the same order. Lines may
+ * become a block of code, and a block be told its language; one that was there stays one.
+ */
+export function sameNote(before: string, after: string): boolean {
+	const was = said(before);
+	const is = said(after);
+	if (was.words !== is.words) return false;
+	let at = 0;
+	for (const c of was.code) {
+		while (at < is.code.length && !(is.code[at].text === c.text && (c.language === '' || c.language === is.code[at].language))) at++;
+		if (at++ >= is.code.length) return false;
+	}
+	return true;
+}
 
 /** The note in the AI's [answer] about [text]; null when it isn't one, or doesn't say what the note says. */
 export function tidiedNote(answer: string, text: string): string | null {
