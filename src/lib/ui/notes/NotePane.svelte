@@ -722,7 +722,7 @@
 			</div>
 		</div>
 
-		{#if points.length > 0}<NoteTimeline {points} top={seen.top} onpick={goTo} />{/if}
+		{#if points.length > 0 && around}<NoteTimeline {points} top={seen.top} room={around.right} onpick={goTo} />{/if}
 
 		<!-- over the end of the text, that goes on under it -->
 		{#if editing}

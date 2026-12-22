@@ -4,8 +4,8 @@ import { headingLineRe, headingWords } from './markdownBlocks';
 export interface OutlinePoint {
 	/** The line of the text, from 0, as the preview's blocks have it. */
 	line: number;
-	/** 1 for "#", 2 for "##", 3 for the others. */
-	level: 1 | 2 | 3;
+	/** 1 for the biggest headings the note has, 2 for the next it uses, and so on; the smallest are all 4. */
+	level: number;
 	text: string;
 }
 
@@ -25,13 +25,13 @@ export function plainWords(line: string): string {
 }
 
 /**
- * The points a note is moved through by: its headings, outside code and formulas. Too many for the room ([most]), and
- * the smaller ones go first. A long note with none (or one) has a line every so often instead, so that it can be
- * moved through too; a short one has no points. [skip]: the line of the heading that is the note's title.
+ * The points a note is moved through by: its headings, outside code and formulas. A long note with none (or one) has a
+ * line every so often instead, so that it can be moved through too; a short one has no points. [skip]: the line of the
+ * heading that is the note's title.
  */
-export function outline(body: string, skip: number | null = null, most = 36): OutlinePoint[] {
+export function outline(body: string, skip: number | null = null): OutlinePoint[] {
 	const lines = body.split('\n');
-	let points: OutlinePoint[] = [];
+	const points: OutlinePoint[] = [];
 	let inside: string | null = null;
 	const prose: number[] = [];
 	for (let i = 0; i < lines.length; i++) {
@@ -49,14 +49,42 @@ export function outline(body: string, skip: number | null = null, most = 36): Ou
 			continue;
 		}
 		const text = plainWords(headingWords(h[2]));
-		if (i !== skip && text !== '') points.push({ line: i, level: Math.min(3, h[1].length) as 1 | 2 | 3, text });
+		if (i !== skip && text !== '') points.push({ line: i, level: h[1].length, text });
 	}
-	for (const level of [3, 2] as const) if (points.length > most) points = points.filter((p) => p.level < level);
-	if (points.length > most) points = every(points, most);
-	if (points.length >= 2) return points;
+	if (points.length >= 2) {
+		const used = [...new Set(points.map((p) => p.level))].sort((a, b) => a - b);
+		return points.map((p) => ({ ...p, level: Math.min(4, used.indexOf(p.level) + 1) }));
+	}
 	// no headings to go by: a line here and there, of a note of some screens
 	if (prose.length < 50) return [];
-	return every(prose, 12).map((line) => ({ line, level: 2, text: start(lines[line]) }));
+	return every(prose, 12).map((line) => ({ line, level: 1, text: start(lines[line]) }));
+}
+
+/**
+ * Which of [points] are in a list with room for [room] of them, while the one at [current] is read: all, if they fit;
+ * else the bigger ones, and of the smaller only those of the part being read, as far down as it goes. How much is left
+ * out depends on the note alone, not on the part, or the whole list would change as one reads. What still doesn't fit
+ * is for the list to scroll.
+ */
+export function inRoom(points: OutlinePoint[], current: number, room: number): boolean[] {
+	if (points.length <= room) return points.map(() => true);
+	const upTo = (level: number) => points.filter((p) => p.level <= level).length;
+	let always = 1;
+	// a title alone says nothing
+	while (always < 4 && upTo(always) < 2) always++;
+	// some rows are left to the part that is read
+	while (always < 4 && upTo(always + 1) <= room * 0.6) always++;
+	/** The point each one is under; -1, none. */
+	const over: number[] = [];
+	const open: number[] = [];
+	points.forEach((p, i) => {
+		while (open.length > 0 && points[open.at(-1)!].level >= p.level) open.pop();
+		over.push(open.at(-1) ?? -1);
+		open.push(i);
+	});
+	const read = new Set<number>();
+	for (let i = current; i >= 0; i = over[i]) read.add(i);
+	return points.map((p, i) => p.level <= always || read.has(over[i]));
 }
 
 /** [count] of [list], as far from one another as they can be, the first among them. */

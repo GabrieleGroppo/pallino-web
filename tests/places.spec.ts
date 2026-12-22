@@ -98,6 +98,52 @@ test.describe('A long note', () => {
 		await expect(timeline).toHaveCount(0);
 	});
 
+	/** A title, 12 parts of 8 headings each: many more than there is room for. */
+	const BOOK = Array.from({ length: 12 }, (_, p) => `## Part ${p + 1}\n\n${Array.from({ length: 8 }, (_, h) => `### Point ${p + 1}.${h + 1}\n\nSome words to read.\n\nAnd some more.`).join('\n\n')}`).join('\n\n');
+
+	test('with more headings than fit, its timeline has the smaller ones of the part being read', async ({ page }) => {
+		await start(page);
+		await longNote(page, 'A book', BOOK);
+		const timeline = page.getByRole('navigation', { name: 'Timeline of the note' });
+		await expect(timeline.getByRole('button')).toHaveCount(13);
+		await timeline.getByRole('button', { name: 'Part 4' }).click();
+		await expect(timeline.getByRole('button', { name: 'Point 4.8' })).toBeVisible();
+		await expect(timeline.getByRole('button', { name: /^Point/ })).toHaveCount(8);
+		await timeline.getByRole('button', { name: 'Point 4.6' }).click();
+		await expect(timeline.getByRole('button', { name: 'Point 4.6' })).toHaveAttribute('aria-current', 'location');
+		// the ball is beside it
+		const middle = async (at: ReturnType<Page['locator']>) => {
+			const box = (await at.boundingBox())!;
+			return box.y + box.height / 2;
+		};
+		await expect.poll(async () => Math.abs((await middle(timeline.locator('.ball'))) - (await middle(timeline.getByRole('button', { name: 'Point 4.6' }))))).toBeLessThan(1.5);
+		await timeline.getByRole('button', { name: 'Part 12' }).click();
+		await expect(timeline.getByRole('button', { name: 'Point 12.1', exact: true })).toBeVisible();
+		await expect(timeline.getByRole('button', { name: /^Point 4/ })).toHaveCount(0);
+
+		// written on, its rows are the ones that were there
+		await timeline.evaluate((nav) => nav.querySelectorAll('li').forEach((li) => (li.dataset.was = '1')));
+		await page.locator('.cm-line', { hasText: 'Part 12' }).click();
+		await page.keyboard.press('Home');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('Another line over all that follows');
+		await page.waitForTimeout(900);
+		expect(await timeline.evaluate((nav) => [...nav.querySelectorAll('li')].filter((li) => !li.dataset.was).length)).toBe(0);
+
+		// no room beside the text: a mark for each, and the headings under the pointer or the keyboard
+		await page.setViewportSize({ width: 1000, height: 700 });
+		const sheet = timeline.locator('.sheet');
+		await expect(sheet).toHaveCSS('opacity', '0');
+		// (the sheet comes over the marks: a hover() would wait for them to be on top)
+		const marks = (await timeline.locator('.marks').boundingBox())!;
+		await page.mouse.move(marks.x + marks.width / 2, marks.y + marks.height / 2);
+		await expect(sheet).toHaveCSS('opacity', '1');
+		await timeline.getByRole('button', { name: 'Part 11' }).click();
+		await expect(page.locator('.cm-line', { hasText: 'Part 11' })).toBeInViewport();
+		await page.mouse.move(300, 300);
+		await expect(sheet).toHaveCSS('opacity', '0');
+	});
+
 	test('no title over its text: its first heading leads, its name is in Rename', async ({ page }) => {
 		await start(page);
 		await longNote(page);
