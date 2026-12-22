@@ -7,7 +7,7 @@
 - In una nota **/** apre l’elenco dei blocchi: titoli, elenchi, formula, codice, tabella, callout, citazione, linea, immagine, data e task. Si filtra scrivendo, anche in italiano (`/tabella`), e si sceglie con le frecce e **Invio**, **Tab** o un clic.
 - Le tabelle si scrivono direttamente nelle celle. **Tab** e **Invio** passano alla cella accanto o sotto e aggiungono una riga alla fine; le frecce entrano ed escono dalla tabella. Le maniglie spostano righe e colonne trascinandole, e aprono un menu per aggiungerle, allinearle o eliminarle (anche con il tasto destro). Le celle copiate da un foglio di calcolo si incollano al loro posto.
 - Nell’editor delle note **$** si chiude da solo; scritto due volte su una riga vuota apre il blocco di una formula.
-- **Tidy Markdown**, nel menu di una nota con l’AI nel cloud, fa riordinare all’AI rientri, elenchi e spazi. Se la risposta cambia parole, formule o codice, viene scartata e la nota resta com’è. **Ctrl Z** o *Undo* la riportano come prima.
+- **Tidy Markdown**, nel menu di una nota con l’AI nel cloud, fa riordinare all’AI rientri, elenchi e spazi, anche nel codice, a cui può aggiungere il linguaggio. Se la risposta cambia le parole, le formule o il codice stesso, viene scartata e la nota resta com’è. **Ctrl Z** o *Undo* la riportano come prima.
 - Un clic nel margine di una nota sbloccata mette il cursore su quella riga, invece di uscire dal testo.
 - In Live i segni Markdown compaiono anche nel paragrafo in cui selezioni del testo.
 - Sotto l’ultima riga di una nota c’è spazio per scorrere oltre la fine, così non si scrive in fondo allo schermo.
@@ -34,10 +34,13 @@
 - Un’immagine può stare sotto una voce di un elenco: aggiunta mentre scrivi la voce ci va da sola, **Tab** e **Shift Tab** la spostano.
 - Elenchi con le lettere: `a.` o `a)` all’inizio di una riga, *Lettered list* nella barra o in **/**. **Invio** continua con la lettera dopo, e le lettere si aggiornano come i numeri.
 - Una nota con immagini si salva in uno zip con le sue immagini nella cartella `img`, collegate dal Markdown; le immagini che questo computer non ha vengono scaricate da Pallino Cloud. Vale anche per l’export di tutte le note.
+- **Import a folder** (menu ⋯ di Notes, e Profile) importa una cartella di Markdown con le sue immagini, come quelle di Obsidian, Notion o Typora; va bene anche il suo zip con *Import*, o trascinare file e cartelle su Notes. Le immagini si trovano dai collegamenti del testo (`![](…)`, `![[…]]`, `<img>`), con didascalie e larghezze, e quelle che mancano vengono contate nel messaggio finale.
 - Un clic sulla maniglia di un blocco lo seleziona, con il contorno come un’immagine, e apre il suo menu: *Callout* o *Remove callout*, *Copy*, *Delete*. **Esc** lascia il blocco, **Invio** scrive alla sua fine.
 
 ### Changed
 
+- L’indice dei titoli accanto a una nota è un elenco rientrato per livello, con un pallino che scorre lungo la linea mentre leggi. Con tanti titoli mostra i più piccoli solo nella parte che stai leggendo. Dove non c’è spazio restano dei segni sul bordo, e l’elenco si apre passandoci sopra.
+- Il PDF di una nota usa il carattere scelto per le note, ha spazi e titoli più curati e il numero delle pagine dalla seconda. Il codice e le tabelle lunghe continuano nella pagina dopo, con l’intestazione ripetuta, invece di lasciare mezza pagina vuota.
 - Una citazione (`>`) contiene solo testo formattato: grassetto, corsivo, codice in linea, link e formule nella riga. Titoli, elenchi, tabelle e blocchi di codice o di formule vanno fuori: dalla barra, da **/** e incollandoli finiscono sotto la citazione, oppure la riga smette di essere una citazione. I callout li contengono ancora.
 - In Live, mentre scrivi un blocco formula vedi solo il suo sorgente; la formula compare al suo posto quando ne esci, senza più l’anteprima sotto.
 - La barra laterale, il selettore degli spazi e il menu laterale del telefono lasciano il posto alla barra del percorso e alle cartelle. **S** apre *Spaces*, dove ogni spazio si apre, si modifica e si elimina.
@@ -76,6 +79,9 @@
 
 ### Fixed
 
+- Scorrendo una nota, anche in fretta, blocchi di codice, tabelle, formule, diagrammi, callout e immagini sono già pronti quando arrivano sullo schermo e non vengono più ridisegnati ogni volta che tornano in vista.
+- Un’immagine occupa subito il suo spazio, e il testo sotto non si sposta quando compare.
+- Nel PDF di una nota ci sono tutte le immagini, anche quelle non ancora viste da quando l’hai aperta.
 - Una citazione lunga ha una sola linea accanto a tutte le sue righe, e il testo che va a capo resta al suo interno. Anche fra una riga e l’altra la linea non si interrompe più.
 - Nel PDF di una nota una citazione dentro un callout non lo interrompe più, e quello che la segue resta nel callout; la linea di una citazione continua accanto a quella che contiene.
 - **Alt ↓** sull’ultima riga di una nota, e **Alt ↑** sulla prima, non fanno più scorrere via la pagina.

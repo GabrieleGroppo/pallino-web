@@ -5,7 +5,7 @@ import { imageLine } from '$lib/logic/notes/noteImages';
 import { linesOf, withList, type NoteList, type NoteListItem } from '$lib/logic/notes/noteLists';
 import { fillTemplateDates, noteDate, noteShortcuts, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
 import type { FormatCommand, FormatState } from './codemirror';
-import type { LiveHandlers } from './live';
+import type { LiveHandlers } from './liveState';
 import type { SlashAction } from './slashMenu';
 import type { NoteTaskActions } from './noteTasks.svelte';
 import { providePictures } from './pictures';

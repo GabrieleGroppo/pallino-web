@@ -62,7 +62,7 @@ test.describe('A list in a note', () => {
 		await page.goto('/notes');
 		await page.getByRole('button', { name: 'Notes menu' }).click();
 		const chooser = page.waitForEvent('filechooser');
-		await page.getByRole('menuitem', { name: 'Import' }).click();
+		await page.getByRole('menuitem', { name: 'Import', exact: true }).click();
 		const file = '---\nTitle: Shop\nType: note\nTags: \nTasks: \n---\n\n# Shop\n- [ ] milk\n- [ ] bread\n- [ ] eggs\n';
 		await (await chooser).setFiles({ name: 'Shop.pallino', mimeType: 'text/plain', buffer: Buffer.from(file) });
 		await expect(page.getByText(/^Imported 1 note/)).toBeVisible();

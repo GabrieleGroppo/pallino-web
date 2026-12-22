@@ -5,7 +5,7 @@ import { tableOf } from '$lib/logic/notes/liveMarkdown';
 import { tableRow, type ColumnAlign } from '$lib/logic/notes/markdownBlocks';
 import { inlineSegments } from '$lib/logic/notes/markdownInline';
 import { hunks, textChanges } from '$lib/logic/notes/mergeText';
-import { cellWords, changeTable, lineOfRow, pastedCells, placeAt, placeInLine, placeInTable, withCell, type TableChange, type TablePlace } from '$lib/logic/notes/tableEdit';
+import { cellWords, changeTable, lineOfRow, pastedCells, placeAt, placeInLine, placeInTable, withCell, type TableChange } from '$lib/logic/notes/tableEdit';
 import type { ContextMenuState, MenuEntry } from '$lib/ui/components/ContextMenu.svelte';
 import { wrapMarks } from '$lib/ui/components/wrapMarks';
 import { PHONE_QUERY } from '$lib/ui/phone.svelte';

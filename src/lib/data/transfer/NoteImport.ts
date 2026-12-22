@@ -64,7 +64,9 @@ export function picturesByPath<T extends { path: string }>(files: readonly T[]) 
 	for (const f of files) {
 		paths.set(key(f.path), f);
 		const name = key(nameOf(f.path));
-		names.set(name, [...(names.get(name) ?? []), f]);
+		const same = names.get(name);
+		if (same) same.push(f);
+		else names.set(name, [f]);
 	}
 	return { paths, names };
 }

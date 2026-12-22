@@ -12,7 +12,6 @@ import {
 	ruleLineRe,
 	tableAt,
 	todoLineRe,
-	type ColumnAlign,
 	type MarkdownTable
 } from './markdownBlocks';
 import { inlinePieces, NO_REFERENCES, unescape, webAddress, type References } from './markdownInline';

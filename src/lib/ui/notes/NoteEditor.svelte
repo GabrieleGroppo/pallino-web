@@ -5,7 +5,7 @@
 	import ContextMenu, { type ContextMenuState, type MenuEntry } from '$lib/ui/components/ContextMenu.svelte';
 	import type { CursorListener, EditorPlace, FormatCommand, FormatState, NoteEditorHandle } from './codemirror';
 	import { textStyles } from './formatChoices';
-	import type { LiveHandlers } from './live';
+	import type { LiveHandlers } from './liveState';
 	import type { SlashAction } from './slashMenu';
 
 	/** The Markdown editor of a note; CodeMirror comes in its own chunk, the first time a note is edited. */

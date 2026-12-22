@@ -95,7 +95,7 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   scrive, un aggiornamento dell'editor che non sposta il cursore non glielo tocca (Firefox ne ha uno a ogni tasto, e lo
   spazio appena scritto si perdeva).
 - **Un tasto non rilegge la nota** (22 dicembre): quando un tasto lascia ogni riga al suo posto (`lineChanges`,
-  `ui/notes/live.ts`) e la riga non ha di che aprire o chiudere un blocco (`keepsBlocks`, provata contro la rilettura
+  `ui/notes/liveState.ts`) e la riga non ha di che aprire o chiudere un blocco (`keepsBlocks`, provata contro la rilettura
   intera), i blocchi restano quelli e si ridisegna solo quello in cui si scrive. Il testo intero si compone una volta
   sola per tasto (`docText.ts`). In una nota da 150 KB, con la CPU 4× più lenta, il lavoro di un tasto passa da 35 a
   14 ms, e dal tasto al fotogramma da 59 a 39 ms (mediana): come in una nota di 10 KB.
@@ -104,7 +104,9 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   parole) e si riprova. Vale per due schede, per la sincronizzazione e per la bozza ripresa dal browser. Non si scrive
   mai sopra un testo che non si è letto, per quante volte cambi nel frattempo.
 - **Tidy Markdown** (22 dicembre): `data/ai/TidyNote.ts` manda il testo della nota al servizio scelto in Profile;
-  `logic/notes/tidyMarkdown.ts` accetta la risposta solo se parole, formule e codice sono gli stessi.
+  `logic/notes/tidyMarkdown.ts` accetta la risposta solo se parole, formule e codice sono gli stessi. Il codice si
+  confronta senza spazi: l'AI può rientrarlo, dire il linguaggio di un blocco che non lo ha e chiudere in un blocco
+  del codice scritto fuori. Virgolette, trattini e puntini tipografici valgono come quelli semplici.
 - **Il codice con i suoi colori** (22 dicembre): `ui/notes/codeLanguages.ts` dice i linguaggi, `codeLook.ts` li colora
   (i parser di Lezer, letti quando serve la prima volta), con le stesse tinte nell'editor, in ciò che è disegnato intero
   e in stampa. In un blocco si colora solo la parte in vista. `logic/notes/pasteCode.ts` tiene i rientri di ciò che si
@@ -120,7 +122,7 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   va quando si tolgono: i `>` e `[!NOTE]`, non le parole.
 - **Le citazioni** (22 dicembre): una citazione (`>` senza `[!…]`) contiene parole con i loro stili, e nessun blocco, come
   già nella stampa (`parseBlocks`): `# `, `- ` e le recinzioni lì dentro sono testo, e i numeri non si rinumerano. La sua
-  linea è lo sfondo delle righe (`decorateQuote`, `live.ts`), quindi segue quelle che vanno a capo; il `>` che si vede
+  linea è lo sfondo delle righe (`decorateQuote`, `liveLines.ts`), quindi segue quelle che vanno a capo; il `>` che si vede
   mentre si scrive sta fra la linea e le parole, largo quanto il loro rientro, e niente si sposta. `outOfQuote`
   (`format.ts`) mette i blocchi sotto. In un callout i blocchi restano, in una citazione dentro il callout no. Una riga
   sotto una citazione, senza il suo `>`, in Live è fuori; in stampa ne fa parte, come nel Markdown standard.
@@ -129,6 +131,31 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   Una pagina alla sua fine resterebbe attaccata al fondo mentre il testo cresce: un attimo prima di una modifica le si
   aggiungono pochi pixel sotto (`offTheEnd`, `codemirror.ts`), mai mentre si scorre. Prima la si tirava indietro a ogni
   giro di rotella, e il fondo di una nota tremava. Un callout è disegnato intero in un colpo solo (`flushSync`).
+- **Niente si ridisegna scorrendo** (22 dicembre). Contatori sul DOM hanno detto che cosa succedeva: a 4.000 px/s
+  comparivano bordi vuoti, e ogni blocco disegnato intero si rifaceva da capo a ogni ritorno in vista (un'immagine
+  passava da 544 a 407 px mentre arrivava). Ora:
+  - `ui/notes/drawAhead.ts` fa disegnare a CodeMirror più pagina nel verso in cui si va, tanto più quanto si va veloci
+    (da 250 a 1.200 px), e tiene ciò che c'è già finché serve; un salto a un titolo disegna solo dove arriva.
+  - `ui/notes/keptDom.ts` mette da parte gli elementi che escono dalla vista (gli ultimi 60) e li ridà uguali: diagrammi,
+    formule, tabelle, callout, immagini e task estendono `KeptWidget` invece di `WidgetType`.
+  - Le misure delle immagini si leggono dal database prima di disegnare la nota (`NotePictures.ready`).
+  - La maniglia di un blocco si rimette al suo posto quando cambiano le altezze intorno, invece di sparire.
+
+  `tests/note-scroll.spec.ts` lo tiene così: nessuna riga disegnata mentre è in vista, nessun blocco rifatto, nessuno
+  spostamento della pagina.
+- **Live in più moduli** (22 dicembre): `live.ts` (2.400 righe) mette insieme `liveState.ts` (ciò che gli altri
+  condividono), `liveLines.ts`, `liveBlocks.ts`, `liveCallouts.ts`, `livePictures.ts`, `liveTasks.ts`, `liveLists.ts` e
+  `liveTheme.ts`, senza cicli fra loro.
+- **L'indice di una nota** (22 dicembre): `logic/notes/outline.ts` dice i titoli, il livello di ognuno fra quelli usati e,
+  quando non ci stanno tutti (`inRoom`), quali mostrare: prima i più grandi, e i piccoli solo della parte che si legge.
+- **Importare con le immagini** (22 dicembre): `data/transfer/NoteImport.ts` legge una cartella o uno zip. Un'immagine si
+  cerca dalla cartella della nota, poi da quelle sopra, poi per nome nella più vicina, come fa Obsidian. Va su una riga
+  sua, sotto le parole in cui stava; in una cella di tabella resta dov'è. Uno zip non è di fiducia: al massimo 20.000
+  file e 1 GB dichiarati, letti uno alla volta; un SVG diventa un'immagine di punti, e così non porta script. Le cartelle
+  nascoste (`.obsidian`, `.git`) e `node_modules` non si leggono.
+- **La stampa** (22 dicembre): `printNote.ts` dispone i blocchi uno sotto l'altro e non in una colonna flex, che i browser
+  spezzano male fra le pagine. Un blocco di codice, una tabella o un callout fino a 28 righe non si taglia; oltre,
+  continua nella pagina dopo.
 - **Elenchi con le lettere** (22 dicembre): `logic/notes/letteredLists.ts`. `a.` o `a)` è una voce solo in un elenco che
   parte da `a`: `e. g.` in mezzo a una frase resta com'è.
 - **Didascalie e immagini rientrate** (22 dicembre): la didascalia è il testo di `![…](img/…)`; una larghezza scelta resta
@@ -140,7 +167,8 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   nello spazio che la sua misura tiene, con le parole sotto. Il browser tiene quelle che ha (Cache Storage); quelle che
   non ha si chiedono allo spazio della nota su Pallino Cloud, si mostrano solo se i byte sono quelli che il nome dice,
   e si tengono. Una che l'account non ha ancora è il suo spazio, «On its way from Pallino Cloud», richiesta ogni
-  mezzo minuto mentre la nota è aperta. Le schede la dicono con le sue parole; la stampa mette quelle già mostrate.
+  mezzo minuto mentre la nota è aperta. Le schede la dicono con le sue parole; la stampa le chiede tutte, e ne aspetta
+  l'arrivo al massimo 10 s.
 - **Chiavi API** (23 novembre): Profilo → Pallino Cloud → *API keys…*, come sul telefono (vedi «Pallino Cloud»).
 - **Progetto di una nota** dal suo menu, fra quelli del suo spazio o nessuno.
 - **Ricerca**: Invio apre ciò che risponde alle parole scritte, anche appena digitate; prima, con la ricerca nel
@@ -698,7 +726,7 @@ computer. Fatto:
   `@`. La riga del titolo non si salta più (`titleHeadingLine` non serve all'anteprima né alla scheda). Una lista tiene
   il titolo sopra le voci. *Template* e *Archived* sono nella pillola dello spazio, *Edited…* piccolo sopra il testo.
 - **Live, il lucchetto e l'editor a parte** (0.22): la nota si apre scritta come si vede, in CodeMirror con le
-  decorazioni (`ui/notes/live.ts`): ciò che dice `logic/notes/liveMarkdown.ts`, porto di `LiveMarkdown.kt`, riga per
+  decorazioni (`ui/notes/live.ts` e i moduli `live*.ts` che mette insieme): ciò che dice `logic/notes/liveMarkdown.ts`, porto di `LiveMarkdown.kt`, riga per
   riga sulle sole righe in vista; i segni deboli sulla riga del cursore (con il fuoco), altrove fuori vista; il punto
   di un elenco, la casella di un to-do (un clic la spunta; si chiama come le sue parole), la barra di una citazione, la
   linea. Codice (con *Copy*), diagrammi, formule `$$` e tabelle disegnati interi (decorazioni a blocco da uno
@@ -1083,7 +1111,39 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
   la macchina. La vista veloce ha portato il ritorno alla lista da 94-189 a 28-52 ms; il fotogramma più lungo mentre si
   apre la nota da 150 KB, senza soglia, da 50-83 a 83-150.
 
+## I test delle schermate
+
+I test di `tests/` aprono Pallino in un browser e lo usano come una persona: scrivono, trascinano, scorrono, importano,
+stampano. **Si eseguono tutti prima di ogni release, e nessuno si salta, si disattiva o si mette in quarantena per far
+passare una build**: uno che fallisce si corregge, nel codice o nel test se è il test a sbagliare. Una funzione nuova o un
+difetto corretto ha il suo.
+
+- La CI li esegue a ogni push, su Chromium e Firefox (`.github/workflows/ci.yml`, job `web`).
+- In locale: `npm run build && npm run test:e2e`; solo Chromium, in parti: `npx playwright test --project chromium --shard 1/3`.
+- Se un giorno la CI diventasse troppo lenta se ne può spostare una parte in locale, ma allora si eseguono a mano prima
+  della release, e si scrive qui quali.
+
 ## Prossimi passi
+
+- **Condividere una nota con un link pubblico, in sola lettura** (chiesto il 22 dicembre). Serve prima il server: il
+  progetto è nel backlog di pallino-cloud («Link pubblico a una nota»). Qui:
+  - *Share a link…* nel menu ⋯ della nota, solo con l'account: un interruttore, il link da copiare, la scadenza (mai, 1
+    giorno, 7 giorni, 30 giorni, una data) e *New link*, che fa smettere di funzionare quello di prima.
+  - La pagina `/s#<segreto>`: la nota disegnata con gli stessi moduli dell'app (`parseNote`, `MarkdownBlock`), con
+    formule, codice, diagrammi e immagini, senza aprire il database né la cornice, e bella anche sul telefono e in stampa.
+    Le task si vedono come to-do non spuntabili (`withRefsAsTodos`).
+  - Una nota con un link attivo lo dice accanto al titolo: chi la scrive deve sapere che altri la leggono.
+- **L'AI che scrive nelle note: il server MCP** (chiesto il 22 dicembre). C'è già, open source: `gorlix/pallino-mcp`
+  0.2.1, sulle chiavi API (Profile → Pallino Cloud → *API keys…*). Provato il 22 dicembre contro un pallino-cloud locale,
+  con questa web app aperta: 16 strumenti; una nota creata dall'AI compare in Notes dopo 0,4 s; la cella di una tabella
+  cambia nella nota aperta dopo 0,2-0,4 s (cinque modifiche); con qualcuno che scrive nella stessa nota arriva dopo 2 s, e
+  restano le parole di entrambi; una revisione vecchia è rifiutata (`409`). Da proporre a quel progetto:
+  - `pallino_edit_note`, che cambia un pezzo del testo (quello di prima e quello nuovo) invece di mandare la nota intera:
+    meno testo per l'AI, e meno occasioni di rovinare il resto.
+  - Le istruzioni sul Markdown di Pallino: callout, `==evidenziato==`, `_sottolineato_`, formule, Mermaid, elenchi con le
+    lettere, e i segni da non toccare (`[[ts:…]]`, `<!-- pallino: done-last -->`).
+  - L'icona dei progetti (`icon`), che le route hanno e gli strumenti no.
+  - Le immagini: oggi una chiave non può leggerle né aggiungerle; serve prima il server.
 
 - Le soglie di performance su Chromium tornate fuori dopo il sync (qui sopra, «Differenze e limiti»).
 
