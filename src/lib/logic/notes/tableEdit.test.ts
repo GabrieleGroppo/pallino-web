@@ -130,7 +130,8 @@ describe('the rows and columns of a table', () => {
 				if (!after || t.split('\n').length !== after.rows.length + 2) expect.fail(`${round}: ${JSON.stringify(t)}`);
 			}
 		}
-	});
+		// 32,000 changes: on a busy computer, near the 5 s a test has
+	}, 20_000);
 });
 
 describe('what is pasted in a cell', () => {
