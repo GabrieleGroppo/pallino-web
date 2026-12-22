@@ -21,6 +21,10 @@ import { theme } from './liveTheme';
  * Tables are drawn whole and written in their cells (tables.ts); one written by hand stays as it is written until the
  * cursor leaves it.
  *
+ * Each thing drawn has its module, which this one puts together: liveLines.ts what is in a line, liveBlocks.ts the
+ * diagrams, formulas and code, liveCallouts.ts, livePictures.ts, liveTasks.ts, liveLists.ts, and liveTheme.ts how they
+ * look; liveState.ts has what they share.
+ *
  * Locked (EditorView.editable false) it is the note's only view to read: no line shows its marks, whatever the
  * selection; a click opens a link, ticks a to-do, folds a callout, and changes nothing else.
  *

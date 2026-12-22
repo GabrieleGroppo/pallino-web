@@ -126,8 +126,8 @@ describe('the rows and columns of a table', () => {
 					: kind === 3 ? changeTable(t, { do: before.header.length < 4 ? 'addColumn' : 'removeColumn', at: column })
 					: changeTable(t, { do: 'fill', at, column, cells: [[WORDS[random(WORDS.length)], WORDS[random(WORDS.length)]]] });
 				const after = tableOf(t);
-				expect(after, `${round}: ${JSON.stringify(t)}`).not.toBeNull();
-				expect(t.split('\n').length, t).toBe(after!.rows.length + 2);
+				// told only when it is so: 64,000 messages made for nothing are most of the time it takes
+				if (!after || t.split('\n').length !== after.rows.length + 2) expect.fail(`${round}: ${JSON.stringify(t)}`);
 			}
 		}
 	});

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { lockNote, showTasksAs, start, TODAY, unlockNote } from './helpers';
+import { lockNote, showTasksAs, start, unlockNote } from './helpers';
 
 /*
  * A finger: a long press is the right click (the menu of a task or a note), and on the board it picks a card up to drag
