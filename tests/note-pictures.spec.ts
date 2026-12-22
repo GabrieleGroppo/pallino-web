@@ -185,6 +185,29 @@ test.describe('A note saved as a file', () => {
 		await expect(page.locator('figure').first()).toContainText('The bridge');
 	});
 
+	test('is printed with all its pictures, those never in sight since it was opened too', async ({ page, context }) => {
+		await context.addInitScript(() => {
+			if (window.parent === window) return;
+			window.print = () => {
+				(window.parent as unknown as { printed: number[] }).printed = [...document.images].map((i) => i.naturalWidth);
+				setTimeout(() => window.dispatchEvent(new Event('afterprint')), 0);
+			};
+		});
+		await openNewNote(page, 'x');
+		await setNote(page, `Top\n\n${'Words that go on.\n\n'.repeat(120)}¦`);
+		await pastePicture(page);
+		await page.waitForTimeout(700);
+		await page.locator('[data-scroller]').evaluate((el) => (el.scrollTop = 0));
+		await page.locator('.cm-line', { hasText: 'Top' }).click();
+		await page.waitForTimeout(700);
+		await page.reload();
+		await expect(page.locator('.cm-line', { hasText: 'Top' })).toBeInViewport();
+		await expect(pictures(page)).toHaveCount(0);
+		await page.getByRole('button', { name: 'More', exact: true }).click();
+		await page.getByRole('menuitem', { name: /Export as PDF/ }).click();
+		await expect.poll(() => page.evaluate(() => (window as unknown as { printed?: number[] }).printed)).toEqual([300]);
+	});
+
 	test('is the file alone when it has none, and says when a picture isn’t to be had', async ({ page }) => {
 		await openNewNote(page, 'a. one\nb. two');
 		const alone = await saveAs(page, 'Save as Markdown');

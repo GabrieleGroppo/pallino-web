@@ -1,5 +1,5 @@
-import { pictureName } from '$lib/logic/notes/noteImages';
-import { shownPicture } from './pictures';
+import { imageFiles, pictureName } from '$lib/logic/notes/noteImages';
+import { shownPicture, type NotePictures } from './pictures';
 import { calloutLook } from '$lib/logic/notes/callouts';
 import type { Seg } from '$lib/logic/notes/markdownInline';
 import { diagramKind, diagramSources, isDiagram } from '$lib/logic/notes/diagrams';
@@ -24,65 +24,93 @@ export interface PrintableNote {
 	title: string;
 	body: string;
 	type: string;
+	/** Where its pictures are had from. */
+	pictures?: NotePictures | null;
 }
 
-/** The page's own look: the note's type, the callouts' tones (app.css) on white, links that stay links in the PDF. */
+/**
+ * The page's own look: the note's typeface, the callouts' tones (app.css) on white, links that stay links in the PDF.
+ * Blocks one after the other, not a column of flex: that is what browsers break into pages well. What fits in a page
+ * isn't cut; code, tables and callouts longer than that ("long") go on in the next from where they are, or they would
+ * leave the rest of a page empty. From the second page on, its number.
+ */
 const PRINT_CSS = `
-@page { margin: 18mm 16mm; }
+@page { margin: 18mm 17mm 20mm; @bottom-center { content: counter(page) " / " counter(pages); font: 8pt system-ui, sans-serif; color: #8a8a94; } }
+@page :first { @bottom-center { content: none; } }
 html, body { height: auto; margin: 0; background: #fff; color: #1b1b21; }
-body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 11.5pt; line-height: 1.5;
-  -webkit-print-color-adjust: exact; print-color-adjust: exact; overflow-wrap: anywhere; }
-.note { max-width: 720px; margin: 0 auto; padding: 24px 8px; display: flex; flex-direction: column; gap: 5pt; }
+body { font-family: var(--note-font, system-ui, -apple-system, 'Segoe UI', sans-serif); font-size: 11pt; line-height: 1.55;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; overflow-wrap: anywhere; orphans: 3; widows: 3; }
+.note { max-width: 720px; margin: 0 auto; padding: 24px 8px; }
 @media print { .note { padding: 0; max-width: none; } }
-h1.title { font-size: 24pt; line-height: 1.15; margin: 0; letter-spacing: -0.3px; }
-hr.title-rule { border: 0; border-top: 1.5px solid #d6d6de; margin: 6pt 0 6pt; width: 100%; }
+.note > * { margin-block: 0; }
+.note > * + * { margin-top: 7pt; }
 h2, h3, h4, p { margin: 0; }
-h2 { font-size: 16pt; line-height: 1.25; padding-top: 10pt; }
-h3 { font-size: 13.5pt; line-height: 1.3; padding-top: 7pt; }
-h4 { font-size: 12pt; padding-top: 4pt; }
+h2, h3, h4 { break-after: avoid; break-inside: avoid; line-height: 1.25; text-wrap: balance; }
+h2 { font-size: 17pt; letter-spacing: -0.01em; }
+h3 { font-size: 13.5pt; letter-spacing: -0.005em; }
+h4 { font-size: 11.5pt; }
 h4.small { color: #4a4a55; }
-h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
-.item { display: flex; align-items: flex-start; gap: 9px; }
-.bullet { width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin: 0.62em 5px 0 4px; flex: none; }
-.bullet.hollow { background: transparent; box-shadow: inset 0 0 0 1.3px currentColor; }
-.num { min-width: 18px; text-align: right; flex: none; font-weight: 500; }
-.box { width: 13px; height: 13px; border: 1.6px solid currentColor; border-radius: 3.5px; flex: none; margin-top: 0.25em;
+.note > * + h2 { margin-top: 20pt; }
+.note > * + h3 { margin-top: 15pt; }
+.note > * + h4 { margin-top: 11pt; }
+.note > :is(h2, h3, h4) + * { margin-top: 5pt; }
+/* the heading a note starts with is its title */
+.note > h2:first-child { font-size: 23pt; line-height: 1.15; letter-spacing: -0.02em; }
+.note > h2:first-child + * { margin-top: 11pt; }
+.item { display: flex; align-items: flex-start; gap: 9px; break-inside: avoid; }
+.note > .item + .item, .callout > .item + .item { margin-top: 2.5pt; }
+.bullet { width: 5px; height: 5px; border-radius: 50%; background: currentColor; margin: 0.65em 5px 0 4px; flex: none; }
+.bullet.hollow { background: transparent; box-shadow: inset 0 0 0 1.2px currentColor; }
+.num { min-width: 18px; text-align: right; flex: none; font-weight: 500; font-variant-numeric: tabular-nums; }
+.box { width: 12px; height: 12px; border: 1.4px solid #6b6b76; border-radius: 3.5px; flex: none; margin-top: 0.24em;
   display: flex; align-items: center; justify-content: center; }
-.box svg { width: 11px; height: 11px; fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
-.done .box { background: currentColor; }
-.done > span:last-child { text-decoration: line-through; color: #4a4a55; }
-blockquote { margin: 0; padding: 1px 0 1px 12px; border-left: 3px solid #b9b9c4; color: #33333c; }
-blockquote.joined { margin-top: -5pt; padding-top: 5pt; }
-.callout { margin: 2pt 0; border-radius: 10px; background: var(--c-bg); box-shadow: inset 4px 0 0 var(--c-accent); padding: 8px 12px 8px 15px;
-  display: flex; flex-direction: column; gap: 3px; break-inside: avoid; }
-.callout-head { display: flex; align-items: center; gap: 7px; color: var(--c-accent); font-weight: 700; font-size: 0.92em; }
+.box svg { width: 10px; height: 10px; fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.done .box { background: #6b6b76; }
+.done > span:last-child { text-decoration: line-through; text-decoration-color: #9a9aa4; color: #5c5c67; }
+blockquote { margin: 0; padding: 1px 0 1px 13px; border-left: 2.5px solid #c4c4ce; color: #3b3b45; }
+.note > blockquote.joined { margin-top: 0; padding-top: 5pt; }
+.callout { border-radius: 9px; background: var(--c-bg); box-shadow: inset 3.5px 0 0 var(--c-accent); padding: 9px 13px 9px 16px; }
+.callout > * + * { margin-top: 4pt; }
+.callout-head { display: flex; align-items: center; gap: 7px; color: var(--c-accent); font-weight: 700; font-size: 0.94em; break-after: avoid; }
 .callout-head svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-pre { margin: 2pt 0; padding: 9px 12px; border-radius: 8px; background: #f1f1f5; white-space: pre-wrap; font-size: 9pt; line-height: 1.45; break-inside: avoid; }
 .callout > * { max-width: 100%; }
-.callout h2, .callout h3, .callout h4 { padding-top: 2pt; }
-.callout pre { background: #0000000d; }
-code, .code, .math { font-family: ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace; font-variant-ligatures: none; }
-.formula { text-align: center; overflow: hidden; }
+pre { margin: 0; padding: 9px 13px; border-radius: 8px; background: #f6f6f9; border: 0.75pt solid #e4e4eb; white-space: pre-wrap; font-size: 8.8pt; line-height: 1.5; tab-size: 4; }
+.callout pre { background: #ffffff8c; border-color: #00000014; }
+code, .code, .math { font-family: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'DejaVu Sans Mono', monospace; font-variant-ligatures: none; }
+.formula { text-align: center; overflow: hidden; break-inside: avoid; }
 .formula .katex-display { margin: 2pt 0; }
-hr.rule { width: 100%; border: 0; border-top: 1.2px solid #c9c9d1; margin: 3pt 0; }
-figure.picture { margin: 4pt 0; break-inside: avoid; text-align: center; }
+hr.rule { border: 0; border-top: 0.75pt solid #cfcfd8; }
+.note > hr.rule, .note > hr.rule + * { margin-top: 12pt; }
+figure { margin: 0; break-inside: avoid; text-align: center; }
 figure.picture img { max-width: 100%; max-height: 70vh; border-radius: 6px; }
-figure.picture figcaption { font-size: 0.85em; color: #55555f; margin-top: 3pt; }
-figure.diagram { margin: 4pt 0; break-inside: avoid; text-align: center; }
+figure.picture figcaption { font-size: 0.86em; color: #5c5c67; margin-top: 3pt; }
 figure.diagram img { max-width: 100%; max-height: 20cm; height: auto; object-fit: contain; }
-table { border-collapse: collapse; font-size: 0.9em; min-width: 60%; break-inside: avoid; }
-th { background: #ececf1; font-weight: 700; }
-th, td { padding: 4px 10px; border-bottom: 1px solid #d6d6de; vertical-align: top; }
-.footnote { font-size: 0.85em; color: #33333c; border-top: 1px solid #d6d6de; padding-top: 5px; }
+table { border-collapse: collapse; font-size: 0.92em; line-height: 1.4; width: 100%; font-variant-numeric: tabular-nums; }
+th { font-weight: 700; border-bottom: 1.2pt solid #8a8a94; }
+td { border-bottom: 0.6pt solid #dedee6; }
+th, td { padding: 4.5px 10px; vertical-align: top; }
+th:first-child, td:first-child { padding-left: 4px; }
+th:last-child, td:last-child { padding-right: 4px; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+pre, table, .callout { break-inside: avoid; }
+.long { break-inside: auto; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.footnote { font-size: 0.85em; color: #3b3b45; border-top: 0.6pt solid #dedee6; padding-top: 5px; }
+.note > .footnote + .footnote { border-top: 0; padding-top: 0; margin-top: 2pt; }
 .b { font-weight: 700; } .i { font-style: italic; } .u { text-decoration: underline; } .s { text-decoration: line-through; }
 .u.s { text-decoration: underline line-through; }
-.hl { background: #ffe07a; color: #1b1b21; padding: 0 2px; border-radius: 2px; }
-.code, .math { font-size: 0.9em; background: #ececf1; padding: 0 4px; border-radius: 4px; }
+.hl { background: #ffe68f; color: #1b1b21; padding: 0 2px; border-radius: 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.code, .math { font-size: 0.88em; background: #efeff4; padding: 0.5px 4px; border-radius: 4px; }
 .math.drawn { font-family: inherit; font-size: inherit; background: none; padding: 0; }
 .tag { font-weight: 500; color: #4a4a55; }
-a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+a { color: inherit; text-decoration: underline; text-decoration-color: #9a9aa4; text-underline-offset: 2px; }
 sup { font-size: 0.7em; }
 `;
+
+/** Lines of code, or rows of a table, that can be on one page together: more, and they go on in the next. */
+const TOGETHER = 28;
+
+const long = (lines: number) => (lines > TOGETHER ? 'long' : '');
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text: string | null = null): HTMLElementTagNameMap[K] {
 	const e = document.createElement(tag);
@@ -148,7 +176,7 @@ function blockNode(b: PrintedBlock, diagrams: Diagrams): HTMLElement | null {
 		case 'Quote': {
 			if (b.callout) {
 				const look = calloutLook(b.callout.kind);
-				const box = indent(el('div', `callout tone-${look.tone}`), b.level);
+				const box = indent(el('div', `callout tone-${look.tone} ${long((b.inside ?? []).reduce((n, x) => n + (x.raw?.split('\n').length ?? 1), 0))}`), b.level);
 				const head = el('div', 'callout-head');
 				head.append(icon(look.icon), inline('span', b.title ?? []));
 				box.append(head, ...(b.inside ?? []).map((x) => blockNode(x, diagrams)).filter((x) => x != null));
@@ -172,7 +200,7 @@ function blockNode(b: PrintedBlock, diagrams: Diagrams): HTMLElement | null {
 				fig.append(img);
 				return fig;
 			}
-			const pre = el('pre');
+			const pre = el('pre', long((b.raw ?? '').split('\n').length));
 			const code = el('code');
 			// in the colours of its language, read already ([noteNodes])
 			buildCode(code, b.raw ?? '', b.marker);
@@ -191,7 +219,7 @@ function blockNode(b: PrintedBlock, diagrams: Diagrams): HTMLElement | null {
 		case 'Rule':
 			return el('hr', 'rule');
 		case 'Image': {
-			// a picture this page has shown is printed; one it hasn't (on its way, or never opened here) is its caption
+			// one that couldn't be had ([printNote]) is its caption
 			const fig = indent(el('figure', 'picture'), b.level);
 			const url = shownPicture(pictureName(b.marker));
 			const caption = b.segs.map((s) => s.text).join('');
@@ -209,7 +237,7 @@ function blockNode(b: PrintedBlock, diagrams: Diagrams): HTMLElement | null {
 			if (!b.table) return null;
 			const t = b.table;
 			const align = (i: number) => (t.aligns[i] === 'Center' ? 'center' : t.aligns[i] === 'End' ? 'right' : 'left');
-			const table = el('table');
+			const table = el('table', long(t.rows.length));
 			const head = el('tr');
 			t.header.forEach((c, i) => {
 				const th = inline('th', c);
@@ -282,6 +310,13 @@ function settled(img: HTMLImageElement, ms: number): Promise<void> {
 	});
 }
 
+/** The pictures of [note], those never in sight too, or as many as come while one waits. */
+async function picturesReady({ body, pictures }: PrintableNote): Promise<void> {
+	if (!pictures) return;
+	const all = Promise.allSettled(imageFiles(body).map((file) => pictures.load(file)));
+	await Promise.race([all, new Promise((done) => setTimeout(done, 10_000))]);
+}
+
 let current: HTMLIFrameElement | null = null;
 
 /**
@@ -290,6 +325,7 @@ let current: HTMLIFrameElement | null = null;
  */
 export async function printNote(note: PrintableNote): Promise<void> {
 	current?.remove();
+	await picturesReady(note);
 	const article = await noteNodes(note);
 
 	const frame = document.createElement('iframe');
@@ -320,6 +356,8 @@ export async function printNote(note: PrintableNote): Promise<void> {
 	}));
 	const style = doc.createElement('style');
 	style.textContent = PRINT_CSS;
+	// the typeface notes have here, the theme's or the one chosen
+	doc.documentElement.style.setProperty('--note-font', getComputedStyle(document.documentElement).getPropertyValue('--note-font'));
 	doc.head.append(...sheets, style);
 	doc.body.append(doc.adoptNode(article));
 	await Promise.all(ready);

@@ -195,7 +195,7 @@
 		if (!n) return;
 		try {
 			// a task's block printed as the to-do it stands for, ticked when the task is done
-			await printNote({ title: s.note?.title ?? n.title, body: withRefsAsTodos(s.body, (t) => lookup.byId.get(t)?.done), type: n.type });
+			await printNote({ title: s.note?.title ?? n.title, body: withRefsAsTodos(s.body, (t) => lookup.byId.get(t)?.done), type: n.type, pictures: w.live.pictures });
 		} catch {
 			toast("Couldn't prepare the note for printing");
 		}
