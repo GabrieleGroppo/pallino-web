@@ -38,6 +38,23 @@ function seeThrough(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingCont
 	return false;
 }
 
+/** An SVG [drawing] in pixels, twice as many as it says, for a sharp screen. As an image nothing in it runs or loads. */
+async function drawn(drawing: Blob): Promise<ImageBitmap> {
+	const url = URL.createObjectURL(drawing);
+	try {
+		const image = new Image();
+		image.src = url;
+		await image.decode();
+		const long = Math.max(image.naturalWidth, image.naturalHeight, 1);
+		const { width, height } = fitted(image.naturalWidth * 2, image.naturalHeight * 2, Math.min(MAX_SIDE, long * 2));
+		const canvas = canvasOf(width, height);
+		(canvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D).drawImage(image, 0, 0, width, height);
+		return await createImageBitmap(canvas);
+	} finally {
+		URL.revokeObjectURL(url);
+	}
+}
+
 /**
  * [picture] upright and at most [MAX_SIDE] px, as WebP (ImageReduction.kt). Safari can't write WebP: there it is a JPEG,
  * or a PNG when it is see-through. Null when it isn't a picture the browser reads, or has too many pixels.
@@ -46,7 +63,7 @@ export async function reduce(picture: Blob): Promise<Reduced | null> {
 	let bitmap: ImageBitmap;
 	try {
 		// turned as its camera says (the default, where it is one)
-		bitmap = await createImageBitmap(picture, { imageOrientation: 'from-image' });
+		bitmap = picture.type === 'image/svg+xml' ? await drawn(picture) : await createImageBitmap(picture, { imageOrientation: 'from-image' });
 	} catch {
 		return null;
 	}

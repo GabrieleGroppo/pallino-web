@@ -1,6 +1,6 @@
 import type { AttachmentRepository } from '$lib/data/attachments/AttachmentRepository';
-import { imageFiles } from '$lib/logic/notes/noteImages';
-import { strFromU8, unzipSync } from 'fflate';
+import { sha256Hex } from '$lib/data/blobs/PictureCache';
+import { imageFiles, pictureName, pictureType } from '$lib/logic/notes/noteImages';
 import { newSpaceId, type SpaceId } from '$lib/data/ids';
 import type { LocalStore } from '$lib/data/local/LocalStore';
 import { insertNote, insertTask } from '$lib/data/local/codecs';
@@ -11,8 +11,9 @@ import { spaceStatements } from '$lib/data/spaces/local/SqliteSpaceRepository';
 import { readBackup, writeBackup } from '../Backup';
 import { planImport } from '../ImportBackup';
 import { zipNotes, type ReadPicture } from '../NoteBundle';
-import { isNoteFile, noteExport, noteFileName, parseNoteMarkdown, titleFromFileName, type NoteFormat } from '../NoteFiles';
-import type { ImportSummary, TransferRepository } from '../TransferRepository';
+import { noteExport, noteFileName, parseNoteMarkdown, titleFromFileName, type NoteFormat } from '../NoteFiles';
+import { dataBytes, fileAt, filesOf, openZip, picturesByPath, pictureRefs, withPictures, type ImportFile } from '../NoteImport';
+import type { ImportedNotes, ImportSummary, TransferRepository } from '../TransferRepository';
 import { trashedJson } from '$lib/data/trash/Trash';
 import { isoDateTime } from '$lib/logic/time';
 import { QUIET_OFF, QUIET_ON } from '$lib/data/local/syncMarks';
@@ -155,36 +156,61 @@ export class SqliteTransferRepository implements TransferRepository {
 		return zipNotes(texts, [...pictures.keys()], read);
 	}
 
-	async importNotes(files: { name: string; bytes: Uint8Array }[], space: SpaceId): Promise<number> {
-		const texts: { name: string; text: string }[] = [];
+	async importNotes(files: readonly ImportFile[], space: SpaceId): Promise<ImportedNotes> {
+		const all: ImportFile[] = [];
 		for (const f of files) {
-			if (/\.zip$/i.test(f.name)) {
-				const entries = unzipSync(f.bytes);
-				for (const [name, bytes] of Object.entries(entries)) {
-					if (name.endsWith('/')) continue;
-					const picture = /(?:^|\/)img\/([0-9a-f]{64}\.(?:webp|png|jpe?g|gif))$/.exec(name);
-					if (picture) await this.attachments.addFile(picture[1], bytes);
-					else if (isNoteFile(name)) texts.push({ name, text: strFromU8(bytes) });
-				}
-			} else if (isNoteFile(f.name)) texts.push({ name: f.name, text: strFromU8(f.bytes) });
+			// a zip chosen, not one that happens to be in a folder
+			if (!/^[^/]+\.zip$/i.test(f.path)) all.push(f);
+			else for (const inside of openZip(await f.read())) all.push({ ...inside, path: `${f.path}/${inside.path}` });
 		}
-		let count = 0;
-		for (const { name, text } of texts) {
-			const imported = parseNoteMarkdown(text, titleFromFileName(name));
+		const { notes, pictures } = filesOf(all);
+		const at = picturesByPath(pictures);
+		const keep = this.keeper();
+		const done: ImportedNotes = { notes: 0, pictures: 0, missing: 0 };
+		const came = new Set<string>();
+		for (const { path, read } of notes) {
+			const imported = parseNoteMarkdown(new TextDecoder().decode(await read()), titleFromFileName(path));
+			const kept = new Map<string, string>();
+			for (const ref of pictureRefs(imported.body)) {
+				const file = await keep(ref.startsWith('data:') ? ref : fileAt(at, path, ref));
+				if (file) {
+					kept.set(ref, file);
+					came.add(file);
+				} else if (!(await this.attachments.bytes(pictureName(ref)))) done.missing++;
+			}
 			const project = imported.project ? await this.projects.ensure(space, imported.project, true) : null;
 			await this.notes.add({
 				space,
 				title: imported.title,
-				body: imported.body,
+				body: withPictures(imported.body, kept),
 				pinned: false,
 				tags: imported.tags,
 				projectId: project?.id ?? null,
 				type: imported.type,
 				archived: false
 			});
-			count++;
+			done.notes++;
 		}
-		return count;
+		done.pictures = came.size;
+		return done;
+	}
+
+	/** Keeps the picture of a file, or of a "data:" address, once however many notes show it; gives its name in img/. */
+	private keeper(): (picture: ImportFile | string | null) => Promise<string | null> {
+		const kept = new Map<ImportFile | string, string | null>();
+		const keep = async (picture: ImportFile | string): Promise<string | null> => {
+			const [name, bytes] = typeof picture === 'string' ? [picture.replace(/^data:image\/([^;]*).*$/, '.$1'), dataBytes(picture)] : [picture.path, await picture.read()];
+			// one of Pallino's own, from its export, or one that moves, stays as it is
+			const own = /[0-9a-f]{64}\.(?:webp|png|jpe?g|gif)$/.exec(name)?.[0] ?? (/\.gif$/i.test(name) ? `${await sha256Hex(new Uint8Array(bytes).buffer)}.gif` : null);
+			if (own && (await this.attachments.addFile(own, bytes))) return own;
+			const type = /\.svg(?:\+xml)?$/i.test(name) ? 'image/svg+xml' : pictureType(name);
+			return (await this.attachments.addImage(new Blob([new Uint8Array(bytes)], { type })))?.file ?? null;
+		};
+		return async (picture) => {
+			if (picture == null) return null;
+			if (!kept.has(picture)) kept.set(picture, await keep(picture).catch(() => null));
+			return kept.get(picture)!;
+		};
 	}
 
 	async eraseAll(): Promise<void> {

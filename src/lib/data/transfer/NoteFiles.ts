@@ -130,6 +130,12 @@ export function isNoteFile(name: string): boolean {
 	return /\.(md|markdown|txt|pallino)$/i.test(name);
 }
 
+/** "a" and 'a' in a front matter are a. */
+const unquoted = (v: string) => v.trim().replace(/^(["'])(.*)\1$/, '$2');
+
+/** The tags of "one, #two, 'three'". */
+const listed = (v: string) => v.split(',').map((t) => unquoted(t).replace(/^#/, '')).filter(Boolean);
+
 /** Reads back a note: a .pallino file, or any Markdown file, where the first "# heading", or [fallbackTitle], is the title. */
 export function parseNoteMarkdown(text: string, fallbackTitle = 'Imported note'): ImportedNote {
 	const lines = text.replace(/\r\n?/g, '\n').split('\n');
@@ -142,14 +148,21 @@ export function parseNoteMarkdown(text: string, fallbackTitle = 'Imported note')
 	if (lines[0]?.trim() === '---') {
 		const end = lines.slice(1).findIndex((l) => l.trim() === '---');
 		if (end >= 0) {
+			let k = '';
 			for (const l of lines.slice(1, end + 1)) {
+				// "tags:" and an item a line, as Obsidian writes them
+				const item = /^\s*-\s+(.*)$/.exec(l);
+				if (item) {
+					if (k === 'tags') tags.push(...listed(item[1]));
+					continue;
+				}
 				const colon = l.indexOf(':');
-				const k = (colon < 0 ? l : l.slice(0, colon)).trim().toLowerCase();
+				k = (colon < 0 ? l : l.slice(0, colon)).trim().toLowerCase();
 				const v = colon < 0 ? '' : l.slice(colon + 1).trim();
-				if (k === 'title') title = v || null;
+				if (k === 'title') title = unquoted(v) || null;
 				else if (k === 'project') project = v || null;
 				else if (k === 'type') type = noteTypeOf(v);
-				else if (k === 'tags') tags = v.split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean);
+				else if (k === 'tags') tags = listed(v.replace(/^\[(.*)\]$/, '$1'));
 				else if (k === 'tasks') tasks = v.split(',').map((t) => t.trim()).filter(Boolean);
 			}
 			bodyStart = end + 2;

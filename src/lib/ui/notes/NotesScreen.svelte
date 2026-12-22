@@ -25,7 +25,8 @@
 	import { projectIconName } from '$lib/ui/projects/projectIcons';
 	import { phone } from '$lib/ui/phone.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
-	import { importNoteFiles, NOTE_FILES } from './importNotes';
+	import type { ImportFile } from '$lib/data/transfer/NoteImport';
+	import { chosenFiles, dragsFiles, droppedFiles, importNoteFiles, NOTE_FILES, takesFolders } from './importNotes';
 	import FilterNameDialog from './FilterNameDialog.svelte';
 	import NoteCard from './NoteCard.svelte';
 	import WorkspaceFolders from '$lib/ui/shell/WorkspaceFolders.svelte';
@@ -300,18 +301,48 @@
 
 	// Collection actions.
 	let importInput = $state<HTMLInputElement>();
-	async function importFiles(files: File[]) {
+	let folderInput = $state<HTMLInputElement>();
+	async function importFiles(files: ImportFile[]) {
 		// of all spaces together, the one Add writes to
 		const space = s.space ?? s.spaces.get(shellVm.uiState.settings.currentSpace ?? '') ?? [...s.spaces.values()][0];
 		if (files.length === 0 || !space) return;
 		try {
-			toast(`Imported ${await importNoteFiles(app, files, space.id)} into ${space.name}`);
+			// a folder with its pictures takes a while
+			if (files.length > 20) toast('Importing…');
+			toast(await importNoteFiles(app, files, space));
 		} catch (e) {
 			toast(`Import didn't work: ${e instanceof Error ? e.message : e}`);
 		}
 	}
+	const onchosen = (e: Event & { currentTarget: HTMLInputElement }) => {
+		const files = chosenFiles(e.currentTarget.files ?? []);
+		e.currentTarget.value = '';
+		void importFiles(files);
+	};
+
+	// notes and folders of them dropped anywhere on the page
+	/** How many elements of the page the pointer is in, with files: one is left after the next is entered. */
+	let over = $state(0);
+	const ondragenter = (e: DragEvent) => {
+		if (keeps && dragsFiles(e)) over++;
+	};
+	const ondragleave = (e: DragEvent) => {
+		if (over > 0 && dragsFiles(e)) over--;
+	};
+	const ondragover = (e: DragEvent) => {
+		if (over === 0) return;
+		e.preventDefault();
+		e.dataTransfer!.dropEffect = 'copy';
+	};
+	const ondrop = (e: DragEvent) => {
+		if (over === 0 || !e.dataTransfer) return;
+		e.preventDefault();
+		over = 0;
+		void droppedFiles(e.dataTransfer).then(importFiles);
+	};
 	const more = $derived([
 		...(keeps ? [{ label: 'Import', icon: 'upload', onclick: () => importInput?.click() }] : []),
+		...(keeps && takesFolders() ? [{ label: 'Import a folder', icon: 'folder', onclick: () => folderInput?.click() }] : []),
 		// a space's notes of all its projects: as folders, or all of them together
 		...(canFold
 			? [
@@ -354,16 +385,15 @@
 	accept={NOTE_FILES}
 	multiple
 	hidden
-	onchange={(e) => {
-		const files = [...(e.currentTarget.files ?? [])];
-		e.currentTarget.value = '';
-		void importFiles(files);
-	}}
+	onchange={onchosen}
 />
+<input bind:this={folderInput} type="file" webkitdirectory hidden onchange={onchosen} />
 
 <WorkspaceBar {scope} {library} />
 
-<div class="collection">
+<!-- svelte-ignore a11y_no_static_element_interactions (files dropped on it: the menu has Import for the keyboard) -->
+<div class="collection" {ondragenter} {ondragleave} {ondragover} {ondrop}>
+	{#if over > 0}<div class="drop" aria-hidden="true"><span><Icon name="upload" size={22} />Drop notes or their folder here</span></div>{/if}
 	{#if !phone.current}
 	<header class="collection-head">
 		<div class="content">
@@ -615,6 +645,29 @@
 		flex: 1;
 		flex-direction: column;
 		min-height: 0;
+	}
+	/* files over the page: where they go, in the way of nothing */
+	.drop {
+		position: absolute;
+		inset: 10px;
+		z-index: 5;
+		display: grid;
+		place-items: center;
+		border-radius: 20px;
+		border: 2px dashed var(--ink);
+		background: color-mix(in srgb, var(--background, var(--surface)) 72%, transparent);
+		pointer-events: none;
+	}
+	.drop span {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 14px 20px;
+		border-radius: 14px;
+		background: var(--elevated);
+		color: var(--ink);
+		font-weight: 600;
+		box-shadow: 0 8px 26px #0002;
 	}
 	.content {
 		width: min(100% - var(--workspace-gutter) * 2, var(--workspace-content));

@@ -1,10 +1,18 @@
 import type { SpaceId } from '$lib/data/ids';
 import type { NoteFormat } from './NoteFiles';
+import type { ImportFile } from './NoteImport';
 
 export interface ImportSummary {
 	tasks: number;
 	notes: number;
 	spaces: number;
+}
+
+export interface ImportedNotes {
+	notes: number;
+	pictures: number;
+	/** Pictures the notes show that weren't with them, or that the browser can't read. */
+	missing: number;
 }
 
 /** Whole data in and out: backups and note files. */
@@ -23,8 +31,8 @@ export interface TransferRepository {
 	 * show. One this browser hasn't is asked of [elsewhere] (the account); [missing] couldn't be had.
 	 */
 	exportNotes(format: NoteFormat, elsewhere?: (space: SpaceId, file: string) => Promise<Uint8Array | null>): Promise<{ bytes: Uint8Array; missing: number }>;
-	/** Notes from .md, .markdown, .txt, .pallino files or zips of them, into [space]; returns how many. */
-	importNotes(files: { name: string; bytes: Uint8Array }[], space: SpaceId): Promise<number>;
+	/** Notes from .md, .markdown, .txt, .pallino files, folders or zips of them, into [space], with the pictures they show. */
+	importNotes(files: readonly ImportFile[], space: SpaceId): Promise<ImportedNotes>;
 	/** Erases everything: a new start, with Personal alone. */
 	eraseAll(): Promise<void>;
 }

@@ -37,6 +37,14 @@ describe('portableMarkdown', () => {
 	});
 });
 
+describe('parseNoteMarkdown', () => {
+	it('reads the front matter other apps write: lists, quotes', () => {
+		expect(parseNoteMarkdown('---\ntitle: "A: note"\ntags: [one, "#two", \'three\']\n---\n\nText')).toMatchObject({ title: 'A: note', tags: ['one', 'two', 'three'], body: 'Text' });
+		expect(parseNoteMarkdown('---\ntags:\n  - one\n  - "two"\naliases:\n  - x\ncssclass: y\n---\n# T\nText')).toMatchObject({ title: 'T', tags: ['one', 'two'], body: 'Text' });
+		expect(parseNoteMarkdown('---\nTitle: T\nTags: a, b c\n---\nText')).toMatchObject({ title: 'T', tags: ['a', 'b c'] });
+	});
+});
+
 describe('noteMarkdown', () => {
 	it('is clean for other apps, under the title written apart', () => {
 		const md = noteMarkdown(note('Thesis ideas', '- Privacy ==trade-offs==\n- [ ] Ask _Rossi_ about **datasets**, *soon*\nsnake_case stays'));

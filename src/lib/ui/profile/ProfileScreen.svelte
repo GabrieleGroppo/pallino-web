@@ -10,7 +10,7 @@
 	import WorkspaceBar from '$lib/ui/shell/WorkspaceBar.svelte';
 	import { shell } from '$lib/ui/context';
 	import { download, withoutPictures } from '$lib/ui/download';
-	import { importNoteFiles, NOTE_FILES } from '$lib/ui/notes/importNotes';
+	import { chosenFiles, importNoteFiles, NOTE_FILES, takesFolders } from '$lib/ui/notes/importNotes';
 	import { askNotificationPermission } from '$lib/ui/notify/reminders';
 	import { phone } from '$lib/ui/phone.svelte';
 	import CloudAiLogo from './CloudAiLogo.svelte';
@@ -41,6 +41,7 @@
 	let confirm = $state<null | { title: string; message: string; label: string; action: () => void }>(null);
 	let backupInput = $state<HTMLInputElement>();
 	let notesInput = $state<HTMLInputElement>();
+	let folderInput = $state<HTMLInputElement>();
 	let notesSpace = $state<SpaceId | ''>('');
 	let busy = $state(false);
 
@@ -57,6 +58,13 @@
 		} finally {
 			busy = false;
 		}
+	}
+
+	async function importNotes(e: Event & { currentTarget: HTMLInputElement }) {
+		const files = chosenFiles(e.currentTarget.files ?? []);
+		e.currentTarget.value = '';
+		const space = s.spaces.find((sp) => sp.id === notesSpace) ?? s.spaces[0];
+		if (files.length > 0 && space) await run('Import', () => importNoteFiles(app, files, space));
 	}
 
 	// Only a change to the saved names (e.g. signing in) should replace an edit in progress.
@@ -407,11 +415,12 @@
 						{#each s.spaces as sp (sp.id)}<option value={sp.id}>{sp.name}</option>{/each}
 					</select>
 					<button class="secondary" disabled={busy} onclick={() => notesInput?.click()}><Icon name="upload" size={18} />Import notes…</button>
+					{#if takesFolders()}<button class="secondary" disabled={busy} onclick={() => folderInput?.click()}><Icon name="folder" size={18} />Import a folder…</button>{/if}
 				</span>
 			</div>
 			<p class="help">
 				A backup is the same file the phone writes (Profile → Backup there): it moves everything between the two. Notes import from .md,
-				.pallino and .zip files.
+				.txt and .pallino files, from a folder of them or its .zip, with the pictures they show.
 			</p>
 			<input
 				bind:this={backupInput}
@@ -443,16 +452,9 @@
 				accept={NOTE_FILES}
 				multiple
 				hidden
-				onchange={async (e) => {
-					const list = [...(e.currentTarget.files ?? [])];
-					e.currentTarget.value = '';
-					const space = (notesSpace || s.spaces[0]?.id) as SpaceId;
-					if (list.length === 0 || !space) return;
-					await run('Import', async () => {
-						return `Imported ${await importNoteFiles(app, list, space)}`;
-					});
-				}}
+				onchange={importNotes}
 			/>
+			<input bind:this={folderInput} type="file" webkitdirectory hidden onchange={importNotes} />
 			<div class="buttons">
 				<a class="secondary" href="/trash"><Icon name="trash" size={18} />Trash</a>
 				<button
