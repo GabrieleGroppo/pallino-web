@@ -211,7 +211,7 @@ test('a picture added on one computer is drawn on another of the account', async
 		await (await chooser).setFiles({ name: 'sea.png', mimeType: 'image/png', buffer: Buffer.from(bytes) });
 	};
 	await pick(a, png);
-	await expect(a.locator('.cm-line').filter({ hasText: '![](img/' })).toHaveCount(1);
+	await expect(a.locator('.cm-live-picture')).toHaveCount(1);
 	await lockNote(a);
 	await expect(a.locator('.preview figure img')).toBeVisible();
 	await register(a, who, 'Ida');

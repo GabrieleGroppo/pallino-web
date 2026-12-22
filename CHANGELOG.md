@@ -80,6 +80,7 @@
 ### Fixed
 
 - Scorrendo una nota, anche in fretta, blocchi di codice, tabelle, formule, diagrammi, callout e immagini sono già pronti quando arrivano sullo schermo e non vengono più ridisegnati ogni volta che tornano in vista.
+- Negli elenchi delle note un’immagine è detta con la sua didascalia, se ce l’ha, invece che con *Picture*.
 - Un’immagine occupa subito il suo spazio, e il testo sotto non si sposta quando compare.
 - Nel PDF di una nota ci sono tutte le immagini, anche quelle non ancora viste da quando l’hai aperta.
 - Una citazione lunga ha una sola linea accanto a tutte le sue righe, e il testo che va a capo resta al suo interno. Anche fra una riga e l’altra la linea non si interrompe più.

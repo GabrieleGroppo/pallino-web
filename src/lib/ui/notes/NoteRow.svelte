@@ -39,7 +39,7 @@
 
 	const KIND_ICON = { note: 'noteDoc', template: 'template' } as const;
 
-	/** A block said on one line (NoteRow.kt, blockLines): a to-do with its circle or tick, a picture or a formula in a word. */
+	/** A block said on one line (NoteRow.kt, blockLines): a to-do with its circle or tick, a picture by its caption, a formula in a word. */
 	function line(b: DrawnBlock): string | null {
 		const text = () => b.segs.map((x) => x.text).join('');
 		switch (true) {
@@ -48,7 +48,7 @@
 			case isDiagram(b):
 				return 'Diagram';
 			case b.kind === 'Image':
-				return 'Picture';
+				return text().trim() || 'Picture';
 			case b.kind === 'Math':
 				return 'Formula';
 			case b.kind === 'Code':

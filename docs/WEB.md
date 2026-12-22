@@ -1120,6 +1120,12 @@ difetto corretto ha il suo.
 
 - La CI li esegue su Chromium e Firefox a ogni push su `main` e `dev` e a ogni pull request (`.github/workflows/ci.yml`,
   job `web`). Su un ramo di lavoro non parte: lì si eseguono in locale prima di unirlo a `dev`.
+- Quelli contro un vero Pallino Cloud (`npm run test:sync`, `npm run test:cloud`: due computer dello stesso account, gli
+  inviti, le immagini, le chiavi) in CI girano solo se c'è il segreto `PALLINO_CLOUD_TOKEN`, un token che legge
+  pallino-cloud. **Oggi non c'è**: il job `cloud` è verde ma non ha provato niente, e ora lo dice con un avviso. Finché
+  manca si eseguono a mano prima di ogni release (come si avvia il server è in `playwright.cloud.config.ts`).
+- I soli test saltati di proposito sono quelli delle funzioni nascoste per ora: calendario, Pomodoro, Timeline sul
+  telefono. Tornano con loro.
 - In locale: `npm run build && npm run test:e2e`; solo Chromium, in parti: `npx playwright test --project chromium --shard 1/3`.
 - Se un giorno la CI diventasse troppo lenta se ne può spostare una parte in locale, ma allora si eseguono a mano prima
   della release, e si scrive qui quali.

@@ -136,6 +136,8 @@ jobs:
     env:
       HAS_TOKEN: ${{ secrets.PALLINO_APP_TOKEN != '' }}
     steps:
+      - if: env.HAS_TOKEN != 'true'
+        run: echo "::warning title=The schema was not compared with the app's::It needs the secret PALLINO_APP_TOKEN"
       - uses: actions/checkout@v4
       - if: env.HAS_TOKEN == 'true'
         uses: actions/checkout@v4
@@ -176,6 +178,9 @@ jobs:
           --health-timeout 3s
           --health-retries 10
     steps:
+      # a job without its steps is green all the same: said where it is seen
+      - if: env.HAS_TOKEN != 'true'
+        run: echo "::warning title=The tests against Pallino Cloud did not run::Without the secret PALLINO_CLOUD_TOKEN they are to be run by hand before a release (docs/WEB.md, I test delle schermate)"
       - uses: actions/checkout@v4
       - if: env.HAS_TOKEN == 'true'
         uses: actions/checkout@v4
