@@ -1,0 +1,21 @@
+# Temporary: two tests on Firefox, only on this branch; it goes before the branch is merged
+name: Firefox debug
+on:
+  push:
+    branches: [claude/amazing-knuth-k11px2]
+permissions:
+  contents: read
+jobs:
+  firefox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps firefox
+      - run: npx playwright test --trace off --project=firefox tests/zz-debug.spec.ts
