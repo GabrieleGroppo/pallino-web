@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [before, now]
+        ref: [now]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,5 +27,3 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps firefox
       - run: npx playwright test --trace off --project=firefox tests/zz-debug.spec.ts
-      - if: matrix.ref == 'now'
-        run: npx playwright test --trace off --project=firefox --repeat-each=2 tests/editor-stability.spec.ts tests/note-blocks.spec.ts tests/note-typing.spec.ts tests/note-writing.spec.ts
