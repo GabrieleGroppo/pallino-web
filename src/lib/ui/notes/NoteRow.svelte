@@ -3,41 +3,36 @@
 	import type { Project } from '$lib/data/projects/Project';
 	import type { Space } from '$lib/data/spaces/Space';
 	import { projectSlug } from '$lib/logic/tasks/TaskLanguage';
-	import type { LocalDate } from '$lib/logic/time';
 	import { noteHref } from '$lib/ui/navigation';
 	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import { noteLines } from './noteLines';
 
-	/** A note in a list: its space, its first line, its to-dos and projects, and one line of what follows. */
+	/** A note in a list: its space, its first line, its to-dos and project, and one line of what follows. */
 	let {
 		note,
 		space,
-		projects = [],
-		today,
-		selected = false,
+		project = null,
 		onpick
 	}: {
 		note: NoteHeader;
 		space: Space | null | undefined;
-		/** The ones to say: none where the list says it. */
-		projects?: Project[];
-		today: LocalDate;
-		selected?: boolean;
+		/** The one to say: none where the list says it. */
+		project?: Project | null;
 		/** A click opens it in the page, which knows how; without it, the link does. */
 		onpick?: (e: MouseEvent) => void;
 	} = $props();
 
-	const lines = $derived(noteLines(note, today));
+	const lines = $derived(noteLines(note));
 </script>
 
-<a class="row" class:selected href={noteHref(note.id)} style={space ? spaceStyle(space) : undefined} data-note={note.id} aria-current={selected ? 'page' : undefined} onclick={onpick}>
+<a class="row" href={noteHref(note.id)} style={space ? spaceStyle(space) : undefined} data-note={note.id} onclick={onpick}>
 	{#if space}<span class="mark" role="img" aria-label={space.name}><SpaceIcon {space} size={14} /></span>{/if}
 	<span class="words">
 		<span class="head">
 			<span class="title">{lines.title}</span>
 			{#if note.todoTotal > 0}<small aria-label={`${note.todoDone} of ${note.todoTotal} done`}>{note.todoDone}/{note.todoTotal}</small>{/if}
-			{#each projects as p (p.id)}<small class="project">#{projectSlug(p.name)}</small>{/each}
+			{#if project}<small class="project">#{projectSlug(project.name)}</small>{/if}
 		</span>
 		{#if lines.text}<span class="text">{lines.text}</span>{/if}
 	</span>
@@ -55,9 +50,6 @@
 	}
 	.row:hover {
 		background: var(--chip);
-	}
-	.row.selected {
-		background: var(--tint);
 	}
 	.mark {
 		flex: none;
