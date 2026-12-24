@@ -95,11 +95,6 @@ export class Database {
 		return this.send({ op: 'sync', call, args });
 	}
 
-	/** The database file, for a copy. */
-	async exportFile(): Promise<Uint8Array> {
-		return (await this.send({ op: 'export' })) as Uint8Array;
-	}
-
 	/** Called after every transaction, in this tab or another, with the tables it wrote. */
 	onChange(listener: ChangeListener): () => void {
 		this.listeners.add(listener);

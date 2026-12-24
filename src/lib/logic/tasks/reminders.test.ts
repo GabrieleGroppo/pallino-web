@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { SpaceId, TaskId } from '$lib/data/ids';
 import { ME, emptyTask, type Task } from '$lib/data/tasks/Task';
 import { atTime, dateOf, timeOfDay } from '$lib/logic/time';
-import { isYours } from './people';
 import { kotlinCore } from '../core/kotlinCore';
 import { alarms } from './reminders';
 
@@ -34,13 +33,5 @@ describe('alarms', () => {
 
 	it('nothing for a task that is done', () => {
 		expect(alarms([task(1, 'Mine', { day: today, time: '5:00 PM', who: ME, done: true })], 0, kotlinCore.reminders)).toEqual([]);
-	});
-});
-
-describe('isYours', () => {
-	it('is yours, or nobody’s', () => {
-		expect(isYours({ who: ME })).toBe(true);
-		expect(isYours({ who: '' })).toBe(true);
-		expect(isYours({ who: 'Luca' })).toBe(false);
 	});
 });

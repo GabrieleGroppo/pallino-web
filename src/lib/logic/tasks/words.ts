@@ -1,7 +1,7 @@
 import { dateOf, dayOfWeek, isValidDate, partsOf, type LocalDate } from '$lib/logic/time';
 
 /*
- * The day words Add writes back (dateWordFor) and reads to show a day: "tomorrow", "fri", "3/11", "31/12/2026",
+ * The day words Add reads to show a day: "tomorrow", "fri", "3/11", "31/12/2026",
  * "domani". Reading them in a task's text is the shared core's (logic/core).
  */
 

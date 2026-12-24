@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { snippet, snippetPieces } from './snippet';
+import { snippet } from './snippet';
 
 describe('a search result excerpt', () => {
 	it('is the line where the first word is found, without its Markdown mark', () => {
 		const s = snippet('# Title\n\n- [ ] call the plumber about the leak\n- buy milk', ['plumber']);
 		expect(s?.text).toBe('call the plumber about the leak');
-		expect(snippetPieces(s!)).toEqual([
-			{ text: 'call the ', marked: false },
-			{ text: 'plumber', marked: true },
-			{ text: ' about the leak', marked: false }
-		]);
+		expect(s?.marks).toEqual([[9, 16]]);
 	});
 
 	it('marks every word searched, in any case', () => {

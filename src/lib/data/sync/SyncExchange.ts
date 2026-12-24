@@ -309,11 +309,6 @@ export function micros(iso: string): number {
 	return seconds * 1000 + Number(fraction);
 }
 
-/** Now as the sync writes it: ISO-8601 in UTC with milliseconds. */
-export function nowIso(): string {
-	return new Date().toISOString();
-}
-
 export const EPOCH_ISO = '1970-01-01T00:00:00Z';
 
 export const CANONICAL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

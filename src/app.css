@@ -11,23 +11,10 @@
 
 :root {
 	color-scheme: light;
-	/* the frame: the page's grey, with the page's text; its strong pill is the accent */
+	/* the frame: the page's grey, with the page's text */
 	--frame: var(--backdrop);
-	--frame-raised: var(--neutral-container);
-	--frame-strong: var(--neutral-container);
-	--frame-strong-hover: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
-	--frame-deep: var(--line);
-	--frame-text: var(--text);
-	--frame-muted: var(--muted);
 	--frame-faint: var(--faint);
-	--frame-outline: var(--outline);
-	/* on the frame: titles and chosen items, a hover, the strong pill (Add, a chip that is on) */
-	--frame-title: var(--text);
 	--frame-hover: color-mix(in srgb, var(--text) 5%, transparent);
-	--frame-pill: var(--accent);
-	--frame-on-pill: var(--on-accent);
-	--frame-pill-hover: color-mix(in srgb, var(--accent) 88%, var(--surface));
-	--frame-pill-faint: var(--handle);
 
 	/* the theme's neutrals (ui/theme/Themes.kt): Pallino's paper and cocoa, from the brand's beige and brown */
 	--surface: #fffcf8;
@@ -65,7 +52,6 @@
 	 */
 	--code-font: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 	--ui-font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-	--display-font: 'Literata Variable', Georgia, serif;
 	--theme-note-font: var(--ui-font);
 	--note-font: var(--theme-note-font);
 
@@ -132,7 +118,6 @@
 	--outline: #8a8a86;
 	--scrim: rgba(20, 20, 20, 0.55);
 	--ui-font: 'iA Writer Quattro', ui-monospace, monospace;
-	--display-font: var(--ui-font);
 	--theme-note-font: var(--ui-font);
 }
 :root[data-app-theme='typewriter'][data-theme='dark'] {
@@ -173,7 +158,6 @@
 	--backdrop: #f5f0da;
 	--outline: #8c8670;
 	--danger: #b3261e;
-	--display-font: var(--code-font);
 }
 :root[data-app-theme='dracula'][data-theme='dark'] {
 	--surface: #282a36;
@@ -221,11 +205,6 @@
 	:root:not([data-theme]) {
 		--frame: #110e0b;
 	}
-}
-
-/* the space shown (data-tint on .frame, with the space's tones: routes/+layout.svelte): its name takes its colour */
-[data-tint] {
-	--frame-title: var(--ink);
 }
 
 @media (max-width: 860px) {
@@ -290,7 +269,7 @@ html {
 
 /* Safari on the iPhone zooms the page in on a field with smaller letters than these, and stays there */
 @supports (-webkit-touch-callout: none) {
-	input:not(.big, .line, .title-input),
+	input:not(.big, .line),
 	select,
 	textarea:not(.big, .text) {
 		font-size: 16px !important;
@@ -457,15 +436,6 @@ input[type='checkbox'].toggle:checked::after {
 }
 .nothing-here p {
 	margin: 0 0 4px;
-}
-
-.visually-hidden {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	overflow: hidden;
-	clip: rect(0 0 0 0);
-	white-space: nowrap;
 }
 
 .kbd {

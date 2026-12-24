@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import contract from '../../../../core/contracts/add.json';
 import type { SpaceId } from '$lib/data/ids';
-import { dateOf, dayOfMoment, isoDate, parseIsoDateTime, timeOfDay } from '../time';
-import { dateWordFor } from '../tasks/TaskLanguage';
+import { dateOf, dayOfMoment, isoDate, parseIsoDateTime, partsOf, timeOfDay } from '../time';
 import { kotlinCore as core } from './kotlinCore';
 import { parseTask, taskCore } from './sharedCore';
 
@@ -19,7 +18,9 @@ describe('Add contract', () => {
 	it('round-trips the year of a picked task date and deadline', () => {
 		const today = dayOfMoment(now);
 		for (const day of [today - 2, today + 2, dateOf(2028, 12, 31)]) {
-			const word = dateWordFor(day, today);
+			const { year, month, dayOfMonth } = partsOf(day);
+			// with its year only when that isn't the next one
+			const word = `${dayOfMonth}/${month}${day > today && day < today + 365 ? '' : `/${year}`}`;
 			const task = core.parse(`Test ${word} by ${word}`, now).toTask(space);
 			expect([task.day, task.deadline]).toEqual([day, day]);
 		}

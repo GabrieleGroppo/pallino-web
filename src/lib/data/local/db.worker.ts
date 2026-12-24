@@ -233,9 +233,6 @@ self.onmessage = async (e: MessageEvent<{ id: number; request: Request }>) => {
 				case 'tx':
 					result = transaction(request.statements, request.hints);
 					break;
-				case 'export':
-					result = sqlite3.capi.sqlite3_js_db_export(db);
-					break;
 				case 'sync':
 					result = sync(request.call, request.args);
 					break;

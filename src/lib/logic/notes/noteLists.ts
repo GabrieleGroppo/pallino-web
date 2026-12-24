@@ -104,11 +104,6 @@ export function todosOf(list: { items: readonly NoteListItem[] }): number {
 	return list.items.filter(isTodo).length;
 }
 
-/** How many of them are ticked. */
-export function doneOf(list: { items: readonly NoteListItem[] }): number {
-	return list.items.filter(isDone).length;
-}
-
 /** Its lines, as they are written. */
 export function linesOf(list: { items: readonly NoteListItem[] }): string[] {
 	return list.items.flatMap((it) => it.lines);
@@ -227,19 +222,6 @@ export function listMove(depths: readonly number[], index: number, down: boolean
 	const from = Math.min(index, passed.first);
 	const to = Math.max(end, passed.last + 1);
 	return { order: [...range(0, from), ...swapped, ...range(to, depths.length)], passed };
-}
-
-/**
- * [items] with the one at [index] (and the items under it) moved one step [down] or up ([listMove]); null when it
- * can't go that way. The numbers stay where they were ([reordered]).
- */
-export function movedItem(items: readonly NoteListItem[], index: number, down: boolean): NoteListItem[] | null {
-	const m = listMove(
-		items.map((it) => it.depth),
-		index,
-		down
-	);
-	return m ? reordered(items, m.order) : null;
 }
 
 /** For each of [items], the index of the item it is under (-1: the list itself). */

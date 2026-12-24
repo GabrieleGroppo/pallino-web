@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SpaceId } from '$lib/data/ids';
 import { atTime, dateOf, timeOfDay } from '$lib/logic/time';
 import { kotlinCore as core } from '../core/kotlinCore';
-import { dayOffset, formatTime, prioLabel, projectKey, projectNameFrom, projectTokenAtCursor, personTokenAtCursor } from './TaskLanguage';
+import { dayOffset, formatTime, prioLabel, projectKey, projectNameFrom } from './TaskLanguage';
 import { recurrence } from './recurrence';
 import { durationLabel } from './durations';
 import { reminderLabel, timeOf } from './reminders';
@@ -37,9 +37,6 @@ describe('TaskParse', () => {
 		expect(parse('R&D budget').projectToken).toBeNull();
 		expect(parse('Tom & Jerry').projectToken).toBeNull();
 		expect(parse('Fish &amp; chips').projectToken).toBeNull();
-		expect(projectTokenAtCursor('Book &cha', 9)).toBe('cha');
-		expect(projectTokenAtCursor('Book &', 6)).toBe('');
-		expect(projectTokenAtCursor('Book &cha now', 13)).toBeNull();
 		expect(projectNameFrom('charity-dinner')).toBe('Charity dinner');
 	});
 
@@ -305,8 +302,6 @@ describe('Add, as on the phone since 0.27', () => {
 		expect(email.who).toBeNull();
 		expect(email.toTask(sid).title).toBe('Email a@b.com about invoice');
 		expect(at('Write to a@b.com @anna').who).toBe('anna');
-		expect(personTokenAtCursor('Write to a@b', 12)).toBeNull();
-		expect(personTokenAtCursor('Write to @an', 12)).toBe('an');
 	});
 
 	it('reads "next monday" whole, and never today', () => {

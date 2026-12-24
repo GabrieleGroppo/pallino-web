@@ -78,14 +78,8 @@ export class PoolLine {
 	get hasDay(): boolean {
 		return this.parsed.dateSet;
 	}
-	get hasTime(): boolean {
-		return this.parsed.time != null;
-	}
 	get hasPriority(): boolean {
 		return this.parsed.prio != null;
-	}
-	get hasDuration(): boolean {
-		return this.parsed.durationMinutes != null;
 	}
 
 	/** What is read, and where in [text], in its order. */

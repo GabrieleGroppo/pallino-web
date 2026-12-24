@@ -31,7 +31,6 @@ export type Request =
 	| { op: 'open' }
 	| { op: 'query'; sql: string; bind?: SqlValue[] }
 	| { op: 'tx'; statements: Statement[]; hints?: ChangeHint[] }
-	| { op: 'export' }
 	/** A call of the sync's store (SqliteSyncStore), run in the worker as one transaction. */
 	| { op: 'sync'; call: string; args: unknown[] };
 

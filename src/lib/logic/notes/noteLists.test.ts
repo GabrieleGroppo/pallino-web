@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allUnticked, doneLast, doneOf, emptyItemStart, isDoneLast, listMove, tickedTodo, movedItem, noteLists, numberOf, todosOf, withList, wordsOf, type NoteListItem } from './noteLists';
+import { allUnticked, doneLast, emptyItemStart, isDone, isDoneLast, listMove, noteLists, numberOf, reordered, tickedTodo, todosOf, withList, wordsOf, type NoteListItem } from './noteLists';
 import { noteTitleFrom } from './NoteLanguage';
 
 // as NoteListsTest.kt
@@ -8,6 +8,12 @@ const single = (t: string) => {
 	const lists = noteLists(t);
 	expect(lists).toHaveLength(1);
 	return lists[0];
+};
+const doneOf = (list: { items: readonly NoteListItem[] }) => list.items.filter(isDone).length;
+/** As the list's panel moves an item (ListPanel.svelte): its place, then the numbers. */
+const movedItem = (items: readonly NoteListItem[], index: number, down: boolean) => {
+	const m = listMove(items.map((it) => it.depth), index, down);
+	return m ? reordered(items, m.order) : null;
 };
 
 describe('the lists of a note', () => {

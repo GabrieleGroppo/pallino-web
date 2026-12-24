@@ -84,10 +84,6 @@ export class ProfileViewModel {
 		return { name: `pallino-notes-${format}-${isoDate(this.app.clock.today())}.zip`, ...saved };
 	}
 
-	async databaseFile(): Promise<Uint8Array> {
-		return this.app.db.exportFile();
-	}
-
 	/** Everything here goes, and this browser signs out of Pallino Cloud (the account stays), as on the phone. */
 	async erase() {
 		const signedIn = await new Promise<boolean>((resolve) => {

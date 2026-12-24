@@ -97,7 +97,7 @@
 			width: calc(100vw - 32px);
 		}
 		/* over a sheet there is nothing up there */
-		:global(dialog:not(.full)) > .toasts {
+		:global(dialog) > .toasts {
 			top: calc(12px + var(--safe-top));
 		}
 		.toast {

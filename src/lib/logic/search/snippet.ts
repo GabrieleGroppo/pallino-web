@@ -75,16 +75,3 @@ export function snippet(body: string, words: string[]): Snippet | null {
 	}
 	return { text: head + piece + tail, marks: merged };
 }
-
-/** [s]'s pieces, each marked or not, to draw it. */
-export function snippetPieces(s: Snippet): { text: string; marked: boolean }[] {
-	const out: { text: string; marked: boolean }[] = [];
-	let at = 0;
-	for (const [a, b] of s.marks) {
-		if (a > at) out.push({ text: s.text.slice(at, a), marked: false });
-		out.push({ text: s.text.slice(a, b), marked: true });
-		at = b;
-	}
-	if (at < s.text.length) out.push({ text: s.text.slice(at), marked: false });
-	return out;
-}
