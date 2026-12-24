@@ -13,8 +13,8 @@ async function watch(page: Page) {
 		new MutationObserver(() => say(`handle hidden=${handle.hidden} top=${handle.style.top} class=${handle.className}`)).observe(handle, { attributes: true });
 		new ResizeObserver(() => say(`content ${Math.round(content.getBoundingClientRect().width)}x${Math.round(content.getBoundingClientRect().height)}`)).observe(content);
 		document.fonts.addEventListener('loadingdone', (e) => say(`fonts ${[...(e as any).fontfaces].map((f: any) => f.family + f.weight).join(',')}`));
-		for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture', 'gotpointercapture', 'dragstart', 'pointerleave', 'scroll', 'blur'])
-			window.addEventListener(type, (e) => say(`${type} on ${(e.target as HTMLElement).className ?? 'window'}`), true);
+		for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture', 'gotpointercapture', 'dragstart', 'pointermove', 'scroll', 'blur'])
+			window.addEventListener(type, (e) => say(`${type} on ${(e.target as HTMLElement).className ?? 'window'} ${(e as any).buttons ?? ''} ${(e as any).clientX ?? ''},${(e as any).clientY ?? ''}`), true);
 		for (const type of ['beforeinput', 'input', 'compositionstart', 'compositionupdate', 'compositionend', 'keydown'])
 			window.addEventListener(type, (e) => say(`${type} ${(e as any).inputType ?? ''} ${(e as any).data ?? (e as any).key ?? ''} before ${doc()}`), true);
 	});
@@ -25,7 +25,9 @@ const say = (page: Page, s: string) => page.evaluate((s) => (window as any).__sa
 test('drag', async ({ page }) => {
 	await openNewNote(page, 'Alpha\n\nBravo\n\nCharlie');
 	await watch(page);
+	page.setDefaultTimeout(4000);
 	const shown = page.locator('.cm-line');
+	try {
 	for (let turn = 0; turn < 3; turn++) {
 		await say(page, `--- turn ${turn}`);
 		await shown.filter({ hasText: 'Alpha' }).first().hover();
@@ -41,13 +43,17 @@ test('drag', async ({ page }) => {
 		await say(page, 'line hidden=' + (await page.locator('.cm-moveLine').evaluate((e) => (e as HTMLElement).hidden)));
 		await page.keyboard.press('Escape');
 		await page.mouse.up();
+		await say(page, 'after ' + JSON.stringify(await noteText(page)) + ' lines ' + JSON.stringify(await shown.allTextContents()));
 		await page.waitForTimeout(turn * 500);
 	}
+	} finally {
+	await say(page, 'end ' + JSON.stringify(await noteText(page)) + ' lines ' + JSON.stringify(await shown.allTextContents()) + ' html ' + (await page.locator('.cm-content').innerHTML()).slice(0, 1500));
 	await dump(page, 'drag');
+	}
 });
 
-for (const how of ['insertText', 'type'] as const)
-	test(`undo ${how}`, async ({ page }) => {
+for (const [how, wait] of [['insertText', false], ['insertText', true]] as const)
+	test(`undo ${how} ${wait}`, async ({ page }) => {
 		await openNewNote(page, '> Reminder\n> Some **important** words\n> Another line\n\nAfter');
 		await watch(page);
 		const at = (word: string, offset: number) => page.locator('.cm-content').evaluate((el, [word, offset]) => {
@@ -71,9 +77,10 @@ for (const how of ['insertText', 'type'] as const)
 		await page.waitForTimeout(200);
 		await page.keyboard[how]('New');
 		await say(page, 'written ' + JSON.stringify(await noteText(page)));
+		if (wait) await page.waitForTimeout(200);
 		for (let i = 1; i < 4; i++) {
 			await page.keyboard.press('Control+z');
 			await say(page, `undo ${i} ` + JSON.stringify(await noteText(page)));
 		}
-		await dump(page, `undo ${how}`);
+		await dump(page, `undo ${how} ${wait}`);
 	});
