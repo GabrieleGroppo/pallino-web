@@ -37,11 +37,11 @@ try {
 	const wasm = new Set();
 	page.on('request', (req) => {
 		const url = new URL(req.url());
-		if (url.origin !== `http://localhost:${port}`) return;
+		if (url.origin !== `http://127.0.0.1:${port}`) return;
 		if (url.pathname.endsWith('.wasm')) wasm.add(url.pathname);
 		else if (url.pathname.endsWith('.js')) (url.pathname.includes('/workers/') || url.pathname.includes('worker') ? worker_js : page_js).add(url.pathname);
 	});
-	await page.goto(`http://localhost:${port}/tasks`);
+	await page.goto(`http://127.0.0.1:${port}/tasks`);
 	await page.waitForSelector('text=Welcome to Pallino', { timeout: 20_000 });
 	await page.waitForTimeout(1500);
 	await browser.close();

@@ -52,4 +52,4 @@ createServer(async (req, res) => {
 	} catch {
 		res.writeHead(404).end('Not found: run npm run build first');
 	}
-}).listen(port, () => console.log(`Pallino on http://localhost:${port}`));
+}).listen(port, process.env.HOST ?? '127.0.0.1', () => console.log(`Pallino on http://127.0.0.1:${port}`));

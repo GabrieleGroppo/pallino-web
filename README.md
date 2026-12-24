@@ -1,5 +1,7 @@
 # pallino-web
 
+> **Prova Kotlin/JS** · [Guida al selettore di Add, alle misure e alla build](docs/CORE-KOTLIN.md)
+
 Pallino sul computer: una **PWA installabile**, offline-first come l'app Android, fatta con Svelte 5 + SvelteKit in
 modalità SPA e SQLite in un Web Worker. Il telefono resta l'app Android
 ([GabrieleGroppo/pallino](https://github.com/GabrieleGroppo/pallino)); questo repository è la cartella `web/` del piano

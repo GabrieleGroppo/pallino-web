@@ -7,3 +7,4 @@ playwright-report/
 tests/.cache/
 *.log
 .DS_Store
+/core/build/

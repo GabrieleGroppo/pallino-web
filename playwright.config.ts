@@ -17,7 +17,7 @@ export default defineConfig({
 	retries: process.env.CI ? 1 : 0,
 	reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
 	use: {
-		baseURL: 'http://localhost:4173',
+		baseURL: 'http://127.0.0.1:4173',
 		trace: 'off',
 		viewport: { width: 1440, height: 960 }
 	},
@@ -27,7 +27,7 @@ export default defineConfig({
 	],
 	webServer: {
 		command: 'node scripts/serve.mjs 4173',
-		url: 'http://localhost:4173',
+		url: 'http://127.0.0.1:4173',
 		reuseExistingServer: !process.env.CI
 	}
 });

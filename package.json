@@ -19,7 +19,8 @@
 		"test:perf": "playwright test --trace off --grep @perf",
 		"serve": "node scripts/serve.mjs",
 		"test:cloud": "playwright test --config playwright.cloud.config.ts --trace off",
-		"test:sync": "vitest run src/lib/data/sync/cloud.test.ts"
+		"test:sync": "vitest run src/lib/data/sync/cloud.test.ts",
+		"build:core": "bash scripts/build-core.sh"
 	},
 	"devDependencies": {
 		"@playwright/test": "1.63.0",
