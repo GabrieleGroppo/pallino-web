@@ -19,6 +19,15 @@ async function watch(page: Page) {
 			if (handle.hidden !== before) say(`hidden ${before} -> ${handle.hidden} by an update of ${trs.length}`);
 			return out;
 		};
+		const plugin = view.plugins.find((p: any) => p.value?.handle === handle)?.value;
+		const told = plugin.update.bind(plugin);
+		plugin.update = (u: any) => {
+			if (!u.transactions.length) say(`measured flags=${u.flags} geometry=${u.geometryChanged} height=${u.heightChanged} viewport=${u.viewportChanged} docHeight=${view.contentHeight} lines=${JSON.stringify(view.viewportLineBlocks.map((b: any) => b.height))}`);
+			told(u);
+		};
+		const scroller = content.closest('[data-scroller]')!;
+		for (const type of ['pointerleave', 'scroll']) scroller.addEventListener(type, () => say(`scroller ${type}`));
+		new ResizeObserver(() => say('scrollDOM resized')).observe(view.scrollDOM);
 		new MutationObserver(() => say(`handle hidden=${handle.hidden} top=${handle.style.top} class=${handle.className}`)).observe(handle, { attributes: true });
 		new ResizeObserver(() => say(`content ${Math.round(content.getBoundingClientRect().width)}x${Math.round(content.getBoundingClientRect().height)}`)).observe(content);
 		document.fonts.addEventListener('loadingdone', (e) => say(`fonts ${[...(e as any).fontfaces].map((f: any) => f.family + f.weight).join(',')}`));

@@ -12,17 +12,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [now, path]
+        ref: [before, now]
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # the version online today, with the same two tests
-      - if: matrix.ref == 'path'
-        run: |
-          mkdir -p /tmp/t && cp tests/zz-debug.spec.ts tests/helpers-debug.ts /tmp/t/
-          git checkout -q path
-          cp /tmp/t/* tests/
+      - if: matrix.ref == 'before'
+        run: git checkout -q ff3f873 -- src
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -31,3 +27,5 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps firefox
       - run: npx playwright test --trace off --project=firefox tests/zz-debug.spec.ts
+      - if: matrix.ref == 'now'
+        run: npx playwright test --trace off --project=firefox --repeat-each=2 tests/editor-stability.spec.ts tests/note-blocks.spec.ts tests/note-typing.spec.ts tests/note-writing.spec.ts
