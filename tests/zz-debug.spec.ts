@@ -12,6 +12,7 @@ test('leave', async ({ page }) => {
 		const scroller = document.querySelector('.cm-content')!.closest('[data-scroller]')!;
 		scroller.addEventListener('pointerleave', (e: any) => say(`LEAVE rel=${name(e.relatedTarget)} ${e.clientX},${e.clientY} s${e.screenX},${e.screenY} id=${e.pointerId} ${e.pointerType} under=${name(document.elementFromPoint(e.clientX, e.clientY))} at657=${name(document.elementFromPoint(657, 142))} hover=${[...document.querySelectorAll(':hover')].map(name).join(' > ')} focus=${document.hasFocus()} anim=${document.getAnimations().map((a: any) => a.animationName ?? a.transitionProperty + ' ' + name(a.effect.target)).join()}`));
 	});
+	await page.evaluate(async () => (window as any).__say('persisted ' + (await navigator.storage.persisted())));
 	const say = (s: string) => page.evaluate((s) => (window as any).__say(s), s);
 	const handle = page.locator('.cm-moveHandle');
 	for (const [word, how] of [['Alpha', 'title'], ['Bravo', 'title'], ['Charlie', 'title'], ['Alpha', 'no title'], ['Alpha', 'slow'], ['Alpha', 'title']]) {

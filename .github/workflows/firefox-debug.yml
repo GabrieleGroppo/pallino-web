@@ -1,4 +1,4 @@
-# Temporary: two tests on Firefox, only on this branch; it goes before the branch is merged
+# Temporary: a few tests on Firefox, only on this branch; it goes before the branch is merged
 name: Firefox debug
 on:
   push:
@@ -12,13 +12,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [now]
+        what: [asked, answered, 1/3, 2/3, 3/3]
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - if: matrix.ref == 'before'
-        run: git checkout -q ff3f873 -- src
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -26,4 +22,11 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps firefox
-      - run: npx playwright test --trace off --project=firefox tests/zz-debug.spec.ts
+      - if: matrix.what == 'asked'
+        run: |
+          sed -i "s/'dom.storageManager.prompt.testing': true/'dom.storageManager.prompt.testing': false/" playwright.config.ts
+          grep -n "prompt.testing" playwright.config.ts
+      - if: matrix.what == 'asked' || matrix.what == 'answered'
+        run: npx playwright test --trace off --project=firefox tests/zz-debug.spec.ts
+      - if: contains(matrix.what, '/')
+        run: npx playwright test --trace off --project=firefox --repeat-each=2 --shard=${{ matrix.what }} --fully-parallel --workers=1 tests/editor-stability.spec.ts tests/note-blocks.spec.ts tests/note-typing.spec.ts tests/note-writing.spec.ts
