@@ -1,5 +1,5 @@
 import { test, type Page } from '@playwright/test';
-import { noteText, openNewNote } from './helpers';
+import { noteText, openNewNote } from './helpers-debug';
 
 async function watch(page: Page) {
 	await page.evaluate(() => {
@@ -10,6 +10,15 @@ async function watch(page: Page) {
 		const handle = document.querySelector<HTMLElement>('.cm-moveHandle')!;
 		const content = document.querySelector<HTMLElement>('.cm-content')!;
 		const doc = () => JSON.stringify((content as any).cmTile.root.view.state.doc.toString());
+		const view = (content as any).cmTile.root.view;
+		const update = view.update.bind(view);
+		view.update = (trs: any[]) => {
+			for (const t of trs) say(`TR user=${t.annotation(t.constructor.userEvent)} hist=${t.annotation(t.constructor.addToHistory)} doc=${t.docChanged} sel=${!!t.selection} rec=${t.reconfigured} eff=${t.effects.length} ${t.docChanged ? JSON.stringify(t.changes.toJSON()).slice(0, 160) : ''}`);
+			const before = handle.hidden;
+			const out = update(trs);
+			if (handle.hidden !== before) say(`hidden ${before} -> ${handle.hidden} by an update of ${trs.length}`);
+			return out;
+		};
 		new MutationObserver(() => say(`handle hidden=${handle.hidden} top=${handle.style.top} class=${handle.className}`)).observe(handle, { attributes: true });
 		new ResizeObserver(() => say(`content ${Math.round(content.getBoundingClientRect().width)}x${Math.round(content.getBoundingClientRect().height)}`)).observe(content);
 		document.fonts.addEventListener('loadingdone', (e) => say(`fonts ${[...(e as any).fontfaces].map((f: any) => f.family + f.weight).join(',')}`));
@@ -41,13 +50,11 @@ test('drag', async ({ page }) => {
 		await page.mouse.move(target.x + 40, target.y + target.height * 0.8, { steps: 6 });
 		await page.waitForTimeout(300);
 		await say(page, 'line hidden=' + (await page.locator('.cm-moveLine').evaluate((e) => (e as HTMLElement).hidden)));
-		await page.keyboard.press('Escape');
-		await page.mouse.up();
+				await page.mouse.up();
 		await say(page, 'after ' + JSON.stringify(await noteText(page)) + ' lines ' + JSON.stringify(await shown.allTextContents()));
 		await page.waitForTimeout(turn * 500);
 	}
 	} finally {
-	await say(page, 'end ' + JSON.stringify(await noteText(page)) + ' lines ' + JSON.stringify(await shown.allTextContents()) + ' html ' + (await page.locator('.cm-content').innerHTML()).slice(0, 1500));
 	await dump(page, 'drag');
 	}
 });
